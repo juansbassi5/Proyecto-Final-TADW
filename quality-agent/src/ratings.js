@@ -112,7 +112,7 @@ try {
     if (remaining || invalid || await audit.countDocuments({ phase: "llm", status: "pending" })) throw new Error("La validación semántica tiene pendientes.");
     const inferred = await reviews.countDocuments({ rating_status: "imputed_llm" });
     await states.updateOne({ _id: "semantic_cleanup" }, { $set: { status: "complete", completedAt: new Date(), inferred, remaining: 0, digest }, $unset: { error: "" } });
-    console.log(`[llm] Inferencia completada y auditada: ${inferred} ratings. Recomendador y coordinación de eventos siguen pendientes.`);
+    console.log(`[llm] Inferencia completada y auditada: ${inferred} ratings. Estado semántico completo; el recomendador puede preparar o reutilizar su índice.`);
   }
 } catch (error) {
   console.error("[llm] ERROR:", error.message);

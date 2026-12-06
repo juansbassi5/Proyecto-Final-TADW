@@ -1,5 +1,5 @@
 {
-  "measuredAt": "2026-12-06T21:06:16.025502+00:00",
+  "measuredAt": "2026-12-06T23:02:38.840604+00:00",
   "base": "http://localhost:8080",
   "scope": "Local HTTP via nginx and Node gateway; excludes poster downloads and cold initialization",
   "requests": 200,
@@ -8,17 +8,17 @@
     "ready": true,
     "phase": "ready",
     "version": "content-count-v1",
-    "reusedModel": false,
-    "builtAt": "2026-12-06T21:04:27.916391+00:00",
+    "reusedModel": true,
+    "builtAt": "2026-12-06T22:20:55.287143+00:00",
     "movies": 19168,
     "users": 2000,
-    "startupSeconds": 58.236
+    "startupSeconds": 2.853
   },
   "latencyMs": {
-    "median": 7.36,
-    "p95": 16.23,
-    "p99": 37.43,
-    "max": 41.23
+    "median": 4.81,
+    "p95": 9.1,
+    "p99": 10.54,
+    "max": 11.74
   },
   "checks": [
     "valid user bounds",

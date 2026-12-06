@@ -1,0 +1,20 @@
+{
+  "checkedAt": "2026-12-06T23:02:23.826146+00:00",
+  "project": "flix-prueba",
+  "frontendNetworks": [
+    "flix-prueba_public"
+  ],
+  "mongoNetworks": [
+    "flix-prueba_data"
+  ],
+  "dnsMongoResolved": false,
+  "tcpMongoChecks": [
+    {
+      "address": "172.25.0.2",
+      "connected": false
+    }
+  ],
+  "apiControlConnected": true,
+  "runningPublishedPorts": {},
+  "note": "Mongo has no published ports."
+}

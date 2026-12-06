@@ -2,6 +2,23 @@
 
 Proyecto final de Tópicos Avanzados de Desarrollo Web (2026).
 
+## Inicio rápido
+
+Requisito: Docker Desktop en funcionamiento y acceso a Internet para descargar
+imágenes y el modelo local la primera vez. Desde la raíz del repositorio:
+
+```bash
+docker compose up --build
+```
+
+Abrir <http://localhost:8080>. Auditoría por URL directa: <http://localhost:8080/audit>.
+No requiere claves, `.env`, importaciones ni creación manual de colas. El primer
+arranque tarda por la limpieza y el LLM; se puede explorar el catálogo mientras
+trabaja. La prueba local completó el LLM en unos 23 minutos; el tiempo depende del
+equipo. Recomendaciones y votos se habilitan automáticamente al finalizar.
+Los reinicios reutilizan datos y modelo guardados. Para detener conservando datos:
+`docker compose down` (sin `-v`).
+
 ## Estado actual
 
 Infraestructura e importación automática del dataset, más una API Node.js con
@@ -19,7 +36,8 @@ El estado de preparación es dinámico: el catálogo sigue abierto durante la li
 El formulario permite publicar o actualizar puntuación y comentario juntos. La API
 publica en RabbitMQ y el servicio `ingestion` persiste la interacción y notifica al
 recomendador. La interfaz distingue envío en cola de valoración guardada.
-Pendientes: validación integral de entrega, cierre documental y mejoras opcionales con LLM.
+El arranque desde cero y el flujo funcional se validaron con el proyecto aislado
+`flix-prueba`. La traducción y el chat cinéfilo son mejoras opcionales no implementadas.
 Los archivos semilla conservan las anomalías originales; el procesamiento modifica MongoDB.
 
 ## API del catálogo
@@ -112,7 +130,7 @@ se recuperan desde el diario; las actualizaciones y eliminaciones pueden repetir
 duplicar efectos. Si un proceso cae sin liberar el bloqueo, se espera su vencimiento
 (hasta unos dos minutos). Una segunda simulación tras limpiar debe proponer cero cambios.
 Esta marca **no significa saneamiento semántico completo**: no anuncia datos listos
-ni desbloquea recomendaciones hasta integrar el LLM y resolver los pendientes.
+ni desbloquea recomendaciones hasta completar la etapa semántica y preparar el recomendador.
 
 ```bash
 # Ver el resultado de la ejecución automática
@@ -127,8 +145,8 @@ docker compose run --rm quality-agent node src/index.js --verify
 # Pruebas de reglas (desde quality-agent, luego de npm ci)
 npm test
 
-# Incluye integración sobre una base temporal aislada y eliminada al finalizar
-TEST_MONGODB_URI=mongodb://127.0.0.1:27018 npm test
+# Desde la raíz: integración sobre una base temporal aislada, eliminada al finalizar
+docker compose run --rm --no-deps -v "$PWD/quality-agent/test:/app/test:ro" -e TEST_MONGODB_URI=mongodb://mongo:27017 quality-agent npm test
 ```
 
 Resultado de la primera ejecución: **19.168 películas, 60.656 reseñas y 34.006
@@ -211,15 +229,16 @@ variables opcionales `RABBITMQ_USER` y `RABBITMQ_PASSWORD` antes del primer arra
 
 - MongoDB utiliza los volúmenes `mongo_data` y `mongo_config`.
 - RabbitMQ utiliza `rabbitmq_data` y un hostname estable para conservar su estado.
-- MongoDB pertenece a la red interna `data` y a `database_admin`, que permite
-  inspección desde Compass en `mongodb://localhost:27018`. El puerto se publica
-  únicamente en `127.0.0.1`; se usa 27018 porque 27017 estaba ocupado en el entorno local.
+- MongoDB pertenece exclusivamente a la red interna `data`, sin puertos publicados.
+  La inspección se realiza con `docker compose exec mongo mongosh peliculas-proyectos`.
+  No se expone una conexión directa para Compass: la red auxiliar anterior permitía
+  acceso desde el frontend por IP y se retiró al verificar el aislamiento.
 - La API comparte `data` con MongoDB y pertenece también a `public`. Publica el
   puerto 3000 en `127.0.0.1` y espera a que MongoDB esté saludable antes de arrancar.
 - RabbitMQ pertenece a la red interna `messaging` y a una red `management` que
   permite publicar su panel, restringido a `127.0.0.1`; el puerto AMQP no está publicado.
 - El frontend solo pertenece a `public`, compartida con la API, sin acceso a
-  `data`, `database_admin`, `messaging` ni `management`. Nginx sirve la interfaz y
+  `data`, `messaging`, `recommendations` ni `management`. Nginx sirve la interfaz y
   reenvía `/api/` a `api:3000`; el navegador nunca consulta MongoDB directamente.
 - Los posters provienen de las URLs del dataset. Si no cargan, se muestra el
   título como alternativa. La interfaz no requiere fuentes ni librerías externas.
@@ -453,13 +472,51 @@ Ante un error de red ambiguo se puede reintentar el mismo envío sin duplicarlo.
 La API también pertenece a `messaging` para publicar. El frontend sigue solo en
 `public` y no tiene acceso directo a MongoDB, RabbitMQ ni al recomendador.
 
-Pruebas (desde `api/`, después de `npm ci`):
+Pruebas desde la raíz del repositorio con MongoDB ya funcionando:
 
 ```bash
-TEST_MONGODB_URI=mongodb://127.0.0.1:27018 npm test
+docker compose run --rm --no-deps -v "$PWD/api/test:/app/test:ro" -e TEST_MONGODB_URI=mongodb://mongo:27017 api npm test
 ```
 
 Las pruebas crean y eliminan bases `flix_test_*` aisladas. Verifican validación,
 bloqueo durante preparación, que la API no escriba directamente, recuperación tras
 fallo de notificación, reentrega, actualización sin duplicados, mensajes atrasados y
 rechazo de huérfanas. Referencia: [confirmaciones de RabbitMQ](https://www.rabbitmq.com/docs/confirms).
+
+## Validación manual de entrega
+
+El 6/12/2026 se probó un arranque desde cero en `flix-prueba`, con volúmenes nuevos:
+se importaron 19.842 películas y 61.488 reseñas; la limpieza determinística terminó
+con código 0 y dejó 19.168 películas y 60.656 reseñas. El LLM completó 2.129 ratings
+sobre 842 textos únicos. Después el recomendador se preparó automáticamente para
+19.168 películas y 2.000 perfiles en 33,95 segundos. Se comprobó manualmente catálogo
+abierto durante limpieza, votos bloqueados hasta preparación y posterior funcionamiento
+de recomendaciones, similares y envío de reseñas.
+
+El reinicio habitual confirmó que no se repiten la limpieza ni las inferencias.
+El reinicio completo con la topología final confirmó `reusedModel: true`: carga del
+modelo de 19.168 películas y 2.000 perfiles en 2,85 segundos, sin repetir limpieza,
+inferencias ni similitudes. Los agentes finalizaron con código 0.
+
+La comprobación de redes detectó una vía por la IP de la red auxiliar de Compass,
+aunque el DNS de Mongo estaba aislado. Se retiró esa red: Mongo pertenece solamente
+a `data` (interna). Se volvió a probar DNS, TCP por cada IP de Mongo y conectividad
+permitida frontend → API. El resultado se registra en `docs/network-validation.json`.
+El script se puede repetir sin escribir en MongoDB:
+
+```bash
+python3 scripts/check_networks.py --project flix-prueba
+```
+
+La verificación tras recrear todos los contenedores confirmó también ausencia de
+puertos publicados de MongoDB. Los volúmenes y el dataset se conservaron.
+
+La revisión final pasó 24 pruebas automáticas: 4 de API/ingesta/auditoría, 12 del
+agente de calidad y 8 del recomendador. Las integraciones usan bases temporales
+independientes del catálogo. La medición HTTP final hizo 200 consultas con concurrencia
+5: mediana 4,81 ms, p95 9,10 ms y máximo 11,74 ms. Son resultados locales sobre
+el modelo listo, no tiempos de inicialización ni descarga de imágenes.
+
+Para ejecutar las comprobaciones en la instancia de prueba, agregar
+`-p flix-prueba` después de `docker compose`. El comando de entrega habitual sigue
+siendo `docker compose up --build`.

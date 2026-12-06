@@ -153,11 +153,8 @@ services:
       timeout: 5s
       retries: 12
       start_period: 120s
-    ports:
-      - "127.0.0.1:27018:27017"
     networks:
       - data
-      - database_admin
 
   rabbitmq:
     image: rabbitmq:4-management
@@ -201,6 +198,4 @@ networks:
   messaging:
     internal: true
   management:
-    driver: bridge
-  database_admin:
     driver: bridge

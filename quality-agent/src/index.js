@@ -160,7 +160,7 @@ async function main() {
   const state = db.collection("system_state");
   if (!dryRun) {
     if (!process.argv.includes("--verify") && await state.findOne({ _id: "deterministic_cleanup", version: VERSION, status: "complete" })) {
-      console.log("[quality] Limpieza determinística ya completada; no se repite. El LLM sigue siendo una etapa independiente.");
+      console.log("[quality] Limpieza determinística ya completada; no se repite. El estado semántico se verifica por separado.");
       return;
     }
     const deadline = Date.now() + 130000;
@@ -213,7 +213,7 @@ async function main() {
   const metrics = await audit.aggregate([{ $match: { version: VERSION, status: "applied" } }, { $group: { _id: "$rule", changes: { $sum: 1 } } }, { $sort: { _id: 1 } }]).toArray();
   await state.updateOne({ _id: "deterministic_cleanup", owner }, { $set: { status: "complete", completedAt: new Date(), validation, metrics, unresolvedIdentityGroups: plan.findings.length, readyForRecommendations: false } });
   console.log("[quality] Validación final:", JSON.stringify(validation));
-  console.log("[quality] Etapa determinística completa. Pendiente: LLM y revisión de identidades ambiguas; no se anuncia catálogo listo.");
+  console.log("[quality] Etapa determinística completa. El agente semántico continúa automáticamente; las identidades ambiguas quedan clasificadas en auditoría.");
 }
 
 try {
