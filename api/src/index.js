@@ -1,6 +1,11 @@
 import express from "express";
+import { Publisher } from "./broker.js";
+import { interactionsRouter } from "./interactions.js";
+const publisher = new Publisher();
 import { MongoClient } from "mongodb";
 import { catalogRouter } from "./catalog.js";
+import { auditRouter } from "./audit.js";
+import { recommendationsRouter } from "./recommendations.js";
 
 const port = Number(process.env.PORT ?? 3000);
 const mongoUrl = process.env.MONGODB_URI ?? "mongodb://mongo:27017";
@@ -15,7 +20,7 @@ async function start() {
     const db = client.db(databaseName);
 
     const app = express();
-    app.use(express.json());
+    app.use(express.json({ limit: "16kb" }));
 
     app.get("/health", async (_req, res) => {
         try {
@@ -29,6 +34,9 @@ async function start() {
         }
     });
 
+    app.use("/api/audit", auditRouter(db));
+    app.use("/api", recommendationsRouter());
+    app.use("/api", interactionsRouter(db, publisher));
     app.use("/api", catalogRouter(db));
     app.use((_req, res) => res.status(404).json({ error: "Ruta no encontrada." }));
     app.use((error, _req, res, _next) => {
@@ -46,6 +54,7 @@ async function start() {
     for (const signal of ["SIGINT", "SIGTERM"]) {
         process.once(signal, () => {
             server.close(async () => {
+                await publisher.close();
                 await client.close();
                 process.exit(0);
             });

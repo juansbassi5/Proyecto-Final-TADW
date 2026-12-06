@@ -4,6 +4,10 @@ let catalogRequest;
 let detailRequest;
 let activeMovie;
 let reviewPage = 1;
+let recommendationsReady = false;
+let recommendationRequest;
+let reviewFormRequest;
+const submissions = new Map();
 
 async function api(path, signal) {
   const response = await fetch(`/api${path}`, { signal });
@@ -50,6 +54,7 @@ function renderCard(movie) {
   button.append(image, element("h3", "", movie.title?.trim() || "Sin título"),
     element("p", "movie-meta", [movie.year, movie.genres?.[0]].filter(Boolean).join(" · ")));
   button.addEventListener("click", () => openMovie(movie._id));
+  if (movie.reason) button.append(element("p", "recommendation-reason", movie.reason));
   return button;
 }
 
@@ -179,8 +184,14 @@ async function openMovie(id) {
     top.append(poster(movie, false), copy);
     const reviews = element("section", "reviews-section");
     reviews.id = "reviews";
-    content.append(top, reviews, element("div", "paused", "Las nuevas valoraciones y las películas similares estarán disponibles cuando finalice la preparación del catálogo."));
+    const similars = element("section", "similar-section");
+    similars.id = "similar";
+    const formSection = element("section", "review-form-section");
+    formSection.id = "review-form-section";
+    content.append(top, formSection, similars, reviews);
     $("#detail").replaceChildren(content);
+    loadSimilar(id, signal);
+    renderReviewForm();
     await loadReviews(signal);
   } catch (error) {
     if (error.name !== "AbortError") $("#detail").replaceChildren(element("div", "detail-content", error.message));
@@ -199,7 +210,7 @@ async function loadReviews(signal) {
       const header = element("div", "review-head");
       const number = Number(review.rating);
       const score = review.rating != null && Number.isInteger(number) && number >= 1 && number <= 5 ? `${"★".repeat(number)}${"☆".repeat(5 - number)}` : "Sin calificación";
-      header.append(element("strong", "", review.user_name || review.user_id), element("span", "", score));
+      header.append(element("strong", "", review.user_name || review.user_id), element("span", "", score + (review.rating_status === "imputed_llm" ? " · estimada por IA" : "")));
       article.append(header, element("p", "", review.comment || "Sin comentario."));
       const date = new Date(review.date);
       if (review.date && !Number.isNaN(date.getTime())) article.append(element("time", "", date.toLocaleDateString("es-AR")));
@@ -242,7 +253,7 @@ for (const [id, direction] of [["previous", -1], ["next", 1]]) {
   });
 }
 $("#close-dialog").addEventListener("click", () => $("#movie-dialog").close());
-$("#movie-dialog").addEventListener("close", () => detailRequest?.abort());
+$("#movie-dialog").addEventListener("close", () => { detailRequest?.abort(); reviewFormRequest?.abort(); });
 $("#movie-dialog").addEventListener("click", event => {
   if (event.target !== $("#movie-dialog")) return;
   const rect = event.target.getBoundingClientRect();
@@ -257,7 +268,209 @@ for (let i = 1; i <= 2000; i++) {
 try { $("#user").value = localStorage.getItem("flix-user") || "usr_0001"; } catch { /* El perfil funciona sin almacenamiento local. */ }
 $("#user").addEventListener("change", () => {
   try { localStorage.setItem("flix-user", $("#user").value); } catch { /* Preferencia solo de esta sesión. */ }
+  loadRecommendations();
+  if ($("#movie-dialog").open) renderReviewForm();
 });
+if (!$("#user").value) $("#user").value = "usr_0001";
+
+async function loadRecommendations() {
+  recommendationRequest?.abort();
+  const controller = new AbortController();
+  recommendationRequest = controller;
+  $("#recommendations").replaceChildren();
+  $("#recommendations").setAttribute("aria-busy", String(recommendationsReady));
+  if (!recommendationsReady) return;
+  const user = $("#user").value;
+  $("#recommendations-message").textContent = `Buscando historias para ${user}…`;
+  try {
+    const data = await api(`/users/${user}/recommendations?limit=12`, controller.signal);
+    $("#recommendations").replaceChildren(...data.items.map(renderCard));
+    $("#recommendations-message").textContent = data.mode === "personalized"
+      ? `Para ${user}, a partir de ${data.historyCount} películas reseñadas.`
+      : `Para ${user}: una selección por valoración de IMDb mientras conocemos tus gustos.`;
+  } catch (error) {
+    if (error.name !== "AbortError") $("#recommendations-message").textContent = `${error.message} Probá con Actualizar.`;
+  } finally {
+    if (recommendationRequest === controller) $("#recommendations").setAttribute("aria-busy", "false");
+  }
+}
+
+async function loadSimilar(id, signal) {
+  const section = $("#similar");
+  if (!section) return;
+  section.replaceChildren(element("h3", "", "Películas similares"));
+  if (!recommendationsReady) {
+    section.append(element("p", "recommendations-message", "Estarán disponibles cuando termine la preparación del recomendador."));
+    return;
+  }
+  const message = element("p", "recommendations-message", "Buscando películas similares…");
+  section.append(message);
+  try {
+    const data = await api(`/movies/${id}/similar?limit=6`, signal);
+    if (activeMovie !== id || !section.isConnected) return;
+    message.textContent = data.items.length ? "Historias con géneros, dirección, reparto o sinopsis afines." : "No encontramos suficientes coincidencias para esta película.";
+    const grid = element("div", "movie-grid");
+    grid.append(...data.items.map(renderCard));
+    section.append(grid);
+  } catch (error) {
+    if (error.name !== "AbortError") message.textContent = error.message;
+  }
+}
+
+async function loadPreparation() {
+  try {
+    const data = await api("/status");
+    const wasReady = recommendationsReady;
+    recommendationsReady = data.ready === true;
+    $("#refresh-recommendations").disabled = !recommendationsReady;
+    const formFields = $("#review-fields");
+    if (formFields) formFields.disabled = !recommendationsReady || Boolean(submissions.get(`${activeMovie}:${$("#user").value}`)?.busy);
+    if (recommendationsReady) {
+      $("#preparation-title").textContent = "Tus recomendaciones ya están listas";
+      $("#preparation-message").textContent = "Elegí un perfil para descubrir películas según su historial y explorá historias similares en cada ficha.";
+      $("#preparation-label").textContent = "DISPONIBLE";
+      if (!wasReady) {
+        loadRecommendations();
+        if ($("#movie-dialog").open) loadSimilar(activeMovie, detailRequest?.signal);
+      }
+    } else {
+      const labels = { cleaning: "Estamos preparando los datos del catálogo", indexing: "Estamos buscando películas similares", profiles: "Estamos preparando las recomendaciones personales", loading: "Estamos cargando las recomendaciones", retrying: "Estamos recuperando el recomendador", unavailable: "Las recomendaciones no están disponibles temporalmente" };
+      const message = labels[data.phase] || "Estamos iniciando el recomendador";
+      $("#preparation-title").textContent = message;
+      $("#preparation-message").textContent = "Mientras tanto, podés explorar el catálogo y leer las reseñas. Las recomendaciones se habilitarán automáticamente.";
+      $("#preparation-label").textContent = typeof data.progress === "number" ? `${data.progress}%` : "PREPARANDO";
+      $("#recommendations-message").textContent = `${message}…`;
+      loadRecommendations();
+      if (wasReady && $("#movie-dialog").open) loadSimilar(activeMovie, detailRequest?.signal);
+    }
+  } catch {
+    $("#preparation-title").textContent = "No pudimos comprobar el estado de las recomendaciones";
+  }
+}
+
+$("#refresh-recommendations").addEventListener("click", loadRecommendations);
+loadPreparation();
+setInterval(() => { if (!document.hidden) loadPreparation(); }, 5000);
 loadGenres();
 loadCatalog();
 loadWall();
+
+async function renderReviewForm() {
+  reviewFormRequest?.abort();
+  reviewFormRequest = new AbortController();
+  const signal = reviewFormRequest.signal;
+  const section = $("#review-form-section");
+  if (!section) return;
+  const movieId = activeMovie;
+  const userId = $("#user").value;
+  const key = `${movieId}:${userId}`;
+  section.replaceChildren(element("h3", "", "Tu opinión también cuenta"));
+  section.append(element("p", "recommendations-message", `Publicás como ${userId}. Si ya valoraste esta película, se actualizará tu reseña.`));
+  const form = element("form", "review-form");
+  const fields = element("fieldset");
+  fields.id = "review-fields";
+  fields.disabled = !recommendationsReady;
+  const legend = element("legend", "sr-only", "Puntuación y comentario");
+  const scoreLabel = element("label", "", "Tu puntuación");
+  const select = element("select");
+  select.name = "rating";
+  select.required = true;
+  const blank = element("option", "", "Elegí de 1 a 5 estrellas");
+  blank.value = "";
+  select.append(blank);
+  for (let n = 1; n <= 5; n++) {
+    const option = element("option", "", `${"★".repeat(n)} · ${n} de 5`);
+    option.value = String(n);
+    select.append(option);
+  }
+  select.id = "review-rating";
+  scoreLabel.htmlFor = select.id;
+  scoreLabel.append(select);
+  const commentLabel = element("label", "", "Tu reseña");
+  const textarea = element("textarea");
+  textarea.name = "comment";
+  textarea.required = true;
+  textarea.minLength = 3;
+  textarea.maxLength = 4000;
+  textarea.rows = 4;
+  textarea.placeholder = "¿Qué te pareció la película?";
+  textarea.id = "review-comment";
+  commentLabel.htmlFor = textarea.id;
+  commentLabel.append(textarea);
+  const submit = element("button", "primary", "Publicar valoración y reseña");
+  submit.type = "submit";
+  const message = element("p", "submission-message");
+  message.setAttribute("role", "status");
+  message.textContent = recommendationsReady ? "La valoración y la reseña se envían juntas." : "Podrás valorar cuando termine la preparación del catálogo.";
+  fields.append(legend, scoreLabel, commentLabel, submit);
+  form.append(fields, message);
+  section.append(form);
+  let edited = false;
+  form.addEventListener("input", () => { edited = true; });
+  let submission = submissions.get(key);
+  if (submission) {
+    select.value = String(submission.rating);
+    textarea.value = submission.comment;
+    fields.disabled = submission.busy || !recommendationsReady;
+    message.textContent = submission.message;
+  } else {
+    (async () => {
+    try {
+      const data = await api(`/movies/${movieId}/my-review?userId=${userId}`, signal);
+      if (data.review && !edited) {
+        select.value = String(data.review.rating || "");
+        textarea.value = data.review.comment || "";
+        if (data.review.rating_status === "imputed_llm") message.textContent = "Tu nota anterior fue estimada por IA. Podés reemplazarla por tu valoración.";
+      }
+    } catch (error) {
+      if (error.name !== "AbortError") message.textContent = "No pudimos recuperar tu valoración anterior. Podés enviar una para este perfil.";
+    }
+    })();
+  }
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+    if (!recommendationsReady || submissions.get(key)?.busy) return;
+    const rating = Number(select.value), comment = textarea.value.trim();
+    const previous = submissions.get(key);
+    // Retry with the same ID after an ambiguous network failure.
+    submission = { requestId: previous && !previous.persisted && previous.rating === rating && previous.comment === comment
+      ? previous.requestId : crypto.randomUUID(), rating, comment, busy: true,
+      message: "Enviando valoración…" };
+    submissions.set(key, submission);
+    fields.disabled = true;
+    message.textContent = submission.message;
+    try {
+      const response = await fetch(`/api/movies/${movieId}/reviews`, {method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({requestId:submission.requestId,userId,rating,comment}),signal:AbortSignal.timeout(10000)});
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.error || "No pudimos enviar tu valoración.");
+      submission.message = "Recibida. Está en cola para guardarse; podés seguir explorando.";
+      message.textContent = submission.message;
+      for (let attempt = 0; attempt < 30; attempt++) {
+        const receipt = await api(`/interactions/${submission.requestId}`);
+        if (receipt.status === "rejected") throw new Error("La valoración fue rechazada. Revisá los datos.");
+        if (receipt.status === "persisted") {
+          submission.persisted = true;
+          submission.message = "Tu valoración y reseña ya están guardadas. Estamos actualizando tus recomendaciones.";
+          message.textContent = submission.message;
+          if (activeMovie === movieId && $("#movie-dialog").open) { reviewPage = 1; loadReviews(detailRequest?.signal); }
+          if ($("#user").value === userId) {
+            loadRecommendations();
+            setTimeout(() => { if ($("#user").value === userId) loadRecommendations(); }, 2000);
+          }
+          return;
+        }
+        await new Promise(resolve => setTimeout(resolve, 1000));
+      }
+      submission.message = "Sigue en cola. Podés reintentar el mismo envío sin duplicar tu voto.";
+      message.textContent = submission.message;
+    } catch (error) {
+      submission.message = `${error.message} Podés reintentar; conservamos el identificador del envío.`;
+      message.textContent = submission.message;
+    } finally {
+      submission.busy = false;
+      fields.disabled = !recommendationsReady;
+      submit.textContent = submission.persisted ? "Actualizar valoración y reseña" : "Reintentar valoración y reseña";
+    }
+  });
+}

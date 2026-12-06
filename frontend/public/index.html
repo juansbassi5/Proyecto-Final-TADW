@@ -35,11 +35,17 @@
     </section>
 
     <div class="content">
-      <aside class="preparation" aria-label="Estado del catálogo">
+      <aside class="preparation" aria-label="Estado del catálogo" aria-live="polite">
         <span class="status-symbol" aria-hidden="true">◌</span>
-        <div><strong>El catálogo ya está abierto</strong><p>Podés explorar películas y reseñas. Las recomendaciones y nuevas valoraciones estarán disponibles cuando finalice la preparación del catálogo.</p></div>
-        <span class="status-label">PREPARACIÓN PENDIENTE</span>
+        <div><strong id="preparation-title">El catálogo ya está abierto</strong><p id="preparation-message">Podés explorar películas y reseñas mientras comprobamos las recomendaciones.</p></div>
+        <span class="status-label" id="preparation-label">COMPROBANDO</span>
       </aside>
+
+      <section id="para-vos" class="recommendations-section" aria-labelledby="recommendations-title">
+        <div class="section-top"><div><p class="eyebrow">EL CINE TAMBIÉN TE ENCUENTRA</p><h2 id="recommendations-title">Recomendadas para vos</h2></div><button id="refresh-recommendations" class="outline" disabled>Actualizar</button></div>
+        <p id="recommendations-message" class="recommendations-message" role="status">Preparando recomendaciones…</p>
+        <div id="recommendations" class="movie-grid" aria-busy="true"></div>
+      </section>
 
       <section id="catalogo" aria-labelledby="catalog-title">
         <div class="section-top"><div><p class="eyebrow">ENCONTRÁ TU PRÓXIMA FAVORITA</p><h2 id="catalog-title">Todo un mundo por descubrir</h2></div><span id="total" class="catalog-count"></span></div>
@@ -55,7 +61,6 @@
         <div class="pagination"><button id="previous" class="outline" disabled>Anterior</button><span id="page-label" aria-live="polite"></span><button id="next" class="outline" disabled>Siguiente</button></div>
       </section>
 
-      <section class="upcoming"><div class="upcoming-icon" aria-hidden="true">✧</div><div><p class="eyebrow">EL CINE TAMBIÉN TE ENCUENTRA</p><h2>Tu próxima favorita, más cerca.</h2><p>Próximamente: recomendaciones para tu perfil y películas similares a las que más te gustan.</p></div><span class="coming-badge">PRÓXIMAMENTE</span></section>
     </div>
   </main>
   <footer><a class="brand" href="/">dcic<span>flix</span><i></i></a><span>Hecho para quienes aman las buenas historias.</span><span>DCIC · UNS · 2026</span></footer>

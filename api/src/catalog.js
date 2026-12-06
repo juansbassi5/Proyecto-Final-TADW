@@ -109,8 +109,8 @@ export function catalogRouter(db) {
     // _id da un orden estable aun cuando las fechas originales tienen tipos inconsistentes.
     const [items, total] = await Promise.all([
       reviews.find(filter, { projection: {
-        movie_id: 1, user_id: 1, user_name: 1, rating: 1, comment: 1, date: 1,
-      } }).sort({ _id: -1 }).skip(skip).limit(limit).toArray(),
+        movie_id: 1, user_id: 1, user_name: 1, rating: 1, rating_status: 1, comment: 1, date: 1,
+      } }).sort({ date: -1, _id: -1 }).skip(skip).limit(limit).toArray(),
       reviews.countDocuments(filter),
     ]);
     res.json(paged(items, total, page, limit));

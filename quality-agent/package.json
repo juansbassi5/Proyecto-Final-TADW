@@ -1,0 +1,12 @@
+{
+  "name": "flix-quality-agent",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node src/index.js",
+    "plan": "node src/index.js --dry-run",
+    "test": "node --test"
+  },
+  "dependencies": { "mongodb": "7.10.0" }
+}

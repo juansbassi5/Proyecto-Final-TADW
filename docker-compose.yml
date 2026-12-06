@@ -1,6 +1,94 @@
 name: dcic-flix26
 
 services:
+  ingestion:
+    build: ./api
+    command: ["node", "src/consumer.js"]
+    restart: unless-stopped
+    environment:
+      MONGODB_URI: mongodb://mongo:27017
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USER: ${RABBITMQ_USER:-flix}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-flix-local}
+    depends_on:
+      mongo:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - data
+      - messaging
+
+  recommender:
+    build: ./recommender
+    restart: unless-stopped
+    environment:
+      MONGODB_URI: mongodb://mongo:27017
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USER: ${RABBITMQ_USER:-flix}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-flix-local}
+    volumes:
+      - recommendation_models:/models
+    depends_on:
+      mongo:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - data
+      - recommendations
+      - messaging
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  ollama:
+    build: ./docker/ollama
+    restart: unless-stopped
+    environment:
+      OLLAMA_NUM_PARALLEL: 4
+    volumes:
+      - ollama_data:/root/.ollama
+    networks:
+      - inference
+      - model_download
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  rating-agent:
+    build: ./quality-agent
+    command: ["node", "src/ratings.js"]
+    restart: "on-failure:3"
+    environment:
+      MONGODB_URI: mongodb://mongo:27017
+      OLLAMA_URL: http://ollama:11434
+      OLLAMA_MODEL: qwen2.5:0.5b
+    depends_on:
+      quality-agent:
+        condition: service_completed_successfully
+      ollama:
+        condition: service_healthy
+    networks:
+      - data
+      - inference
+
+  quality-agent:
+    build: ./quality-agent
+    restart: "on-failure:3"
+    environment:
+      MONGODB_URI: mongodb://mongo:27017
+    depends_on:
+      mongo:
+        condition: service_healthy
+    networks:
+      - data
+
   frontend:
     build: ./frontend
     restart: unless-stopped
@@ -23,6 +111,10 @@ services:
     environment:
       PORT: 3000
       MONGODB_URI: mongodb://mongo:27017
+      RECOMMENDER_URL: http://recommender:8000
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USER: ${RABBITMQ_USER:-flix}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-flix-local}
     ports:
       - "127.0.0.1:3000:3000"
     depends_on:
@@ -31,6 +123,8 @@ services:
     networks:
       - public
       - data
+      - recommendations
+      - messaging
     healthcheck:
       test: [ "CMD", "node", "--input-type=module", "-e", "const response = await fetch('http://127.0.0.1:3000/health'); process.exit(response.ok ? 0 : 1)" ]
       interval: 10s
@@ -87,11 +181,19 @@ services:
       start_period: 30s
 
 volumes:
+  recommendation_models:
+  ollama_data:
   mongo_data:
   mongo_config:
   rabbitmq_data:
 
 networks:
+  recommendations:
+    internal: true
+  inference:
+    internal: true
+  model_download:
+    driver: bridge
   data:
     internal: true
   public:

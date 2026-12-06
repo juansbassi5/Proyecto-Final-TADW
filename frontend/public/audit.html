@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#08080c">
+  <title>Auditoría · DCIC Flix</title>
+  <link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/audit.css">
+  <script type="module" src="/audit.js"></script>
+</head>
+<body>
+  <header class="header"><a class="brand" href="/" aria-label="Volver al catálogo">dcic<span>flix</span><i></i></a><span class="audit-header-label">CALIDAD DEL CATÁLOGO</span><a class="outline" href="/">Volver al catálogo</a></header>
+  <main class="audit-main">
+    <div class="audit-heading"><div><p class="eyebrow">EVIDENCIA · TRAZABILIDAD · INTEGRIDAD</p><h1>Detrás de cada historia,<br><em>datos que podés revisar.</em></h1><p class="audit-intro">Auditoría de limpieza e inferencias. Cada cambio conserva su origen y su motivo.</p></div><button class="outline" id="refresh">Actualizar datos</button></div>
+    <p id="audit-error" role="alert"></p>
+    <div class="stage-grid" id="stages" aria-live="polite">Consultando estado del sistema…</div>
+    <section class="stat-grid" id="stats" aria-label="Métricas principales"></section>
+    <div class="audit-meta"><span id="catalog-counts"></span><span id="updated"></span></div>
+    <section class="audit-section" aria-labelledby="metrics-title"><div class="section-top"><div><p class="eyebrow">PANORAMA GENERAL</p><h2 id="metrics-title">Anomalías y correcciones</h2></div></div><p class="explanation">Los números cuentan operaciones por regla. Un documento puede aparecer en varias reglas, incluso antes de ser deduplicado. Los pendientes de escritura no equivalen a ratings pendientes de inferencia.</p><div class="metrics-grid" id="metrics"></div></section>
+    <section class="audit-section" id="registros" aria-labelledby="records-title"><div class="section-top"><div><p class="eyebrow">INSPECCIÓN DE EVIDENCIA</p><h2 id="records-title">Registro de cambios</h2></div><span id="record-count" class="catalog-count"></span></div>
+      <form id="audit-filters" class="audit-filters"><label>Regla<select id="rule"><option value="">Todas las reglas</option></select></label><label>Colección<select id="collection"><option value="">Todas</option><option value="movies">Películas</option><option value="reviews">Reseñas</option></select></label><label>Estado<select id="status"><option value="">Todos</option><option value="applied">Aplicado</option><option value="pending">Escritura pendiente</option></select></label><label class="id-filter">ID del documento<input id="document-id" maxlength="24" placeholder="24 caracteres hexadecimales" autocomplete="off"></label><button class="primary" type="submit">Filtrar</button><button class="outline" id="reset" type="button">Limpiar</button></form>
+      <p id="records-message" role="status" aria-live="polite"></p><div id="records" aria-busy="true"></div>
+      <div class="pagination"><button class="outline" id="prev" disabled>Anterior</button><span id="record-page" aria-live="polite"></span><button class="outline" id="next" disabled>Siguiente</button></div>
+    </section>
+    <section class="audit-section" aria-labelledby="findings-title"><div class="section-top"><div><p class="eyebrow">LA INCERTIDUMBRE TAMBIÉN SE REGISTRA</p><h2 id="findings-title">Identidades en revisión</h2></div><span id="finding-count" class="catalog-count"></span></div><p class="explanation">Estas películas comparten IMDb, pero presentan diferencias de identidad o duración. Se conservan para revisión: no se contabilizan como duplicados corregidos.</p><div id="findings"></div><div class="pagination"><button class="outline" id="finding-prev" disabled>Anterior</button><span id="finding-page"></span><button class="outline" id="finding-next" disabled>Siguiente</button></div></section>
+    <p class="audit-note">Esta vista es de solo lectura. Los ratings inferidos son estimaciones del modelo, no votos originales. La ruta no aparece en la navegación pública; no constituye una barrera de autenticación.</p>
+  </main>
+</body>
+</html>
