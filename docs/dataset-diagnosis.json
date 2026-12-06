@@ -1,0 +1,885 @@
+{
+  "schema_version": 1,
+  "source": "Archivos semilla originales; diagnóstico de solo lectura.",
+  "sha256": {
+    "movies.json.gz": "fee4714335acdfb3417c162a83590030f12d863900caa4545a06b7663bb07527",
+    "reviews.json.gz": "f4dcd1765e40b4fce5b5c2b215e9a7da7f594836bbb3202329f669bccded60a0"
+  },
+  "totals": {
+    "movies": 19842,
+    "reviews": 61488
+  },
+  "metrics": {
+    "movie_genres_missing": 43,
+    "movie_genres_string": 378,
+    "movie_imdb_rating_out_of_range": 250,
+    "movie_imdb_rating_string": 153,
+    "movie_imdb_votes_string": 424,
+    "movie_runtime_missing": 316,
+    "movie_runtime_nonpositive": 78,
+    "movie_runtime_string": 255,
+    "movie_title_whitespace": 417,
+    "movie_year_approximate": 104,
+    "movie_year_missing": 113,
+    "movie_year_range_or_unparsed": 4,
+    "movie_year_string": 321,
+    "review_date_ambiguous_day_month": 70,
+    "review_date_day_month_year": 109,
+    "review_date_epoch_ms": 177,
+    "review_date_imprecise": 381,
+    "review_date_iso_string": 173,
+    "review_orphan": 350,
+    "review_rating_invalid": 1211,
+    "review_rating_null": 928,
+    "review_rating_string": 873,
+    "review_short_comment": 440,
+    "review_spam_candidate": 957
+  },
+  "affected_before_duplicate_analysis": {
+    "movies": 2571,
+    "reviews": 5669
+  },
+  "review_date_formats": {
+    "bson": 60578,
+    "ambiguous_day_month": 70,
+    "iso_string": 173,
+    "imprecise": 381,
+    "epoch_ms": 177,
+    "day_month_year": 109
+  },
+  "llm_null_rating_candidates_before_deduplication": 928,
+  "duplicates": {
+    "same_imdb_id_candidates": {
+      "groups": 651,
+      "documents": 1348,
+      "excess_documents": 697,
+      "examples": [
+        [
+          {
+            "id": "573a13a4f29313caabd10527",
+            "title": "A Fish Tale",
+            "year": 2000,
+            "movie_id": "None",
+            "user_id": null,
+            "rating": null
+          },
+          {
+            "id": "573a139ef29313caabcfc35e",
+            "title": "A Fish Tale",
+            "year": 2000,
+            "movie_id": "None",
+            "user_id": null,
+            "rating": null
+          }
+        ],
+        [
+          {
+            "id": "573a139af29313caabcf0878",
+            "title": "Death in Granada",
+            "year": 1996,
+            "movie_id": "None",
+            "user_id": null,
+            "rating": null
+          },
+          {
+            "id": "573a139af29313caabcf01ce",
+            "title": "Death in Granada",
+            "year": 1996,
+            "movie_id": "None",
+            "user_id": null,
+            "rating": null
+          },
+          {
+            "id": "573a139af29313caabcf0aac",
+            "title": "Death in Granada",
+            "year": 1996,
+            "movie_id": "None",
+            "user_id": null,
+            "rating": null
+          }
+        ],
+        [
+          {
+            "id": "573a13b7f29313caabd4a24b",
+            "title": "Thirst",
+            "year": 2009,
+            "movie_id": "None",
+            "user_id": null,
+            "rating": null
+          },
+          {
+            "id": "573a13b7f29313caabd4a5a3",
+            "title": "Thirst",
+            "year": 2009,
+            "movie_id": "None",
+            "user_id": null,
+            "rating": null
+          }
+        ]
+      ],
+      "groups_with_title_or_year_disagreement": 13
+    },
+    "same_normalized_title_and_year_candidates": {
+      "groups": 663,
+      "documents": 1371,
+      "excess_documents": 708,
+      "examples": [
+        [
+          {
+            "id": "573a13a4f29313caabd10527",
+            "title": "A Fish Tale",
+            "year": 2000,
+            "movie_id": "None",
+            "user_id": null,
+            "rating": null
+          },
+          {
+            "id": "573a139ef29313caabcfc35e",
+            "title": "A Fish Tale",
+            "year": 2000,
+            "movie_id": "None",
+            "user_id": null,
+            "rating": null
+          }
+        ],
+        [
+          {
+            "id": "573a139af29313caabcf0878",
+            "title": "Death in Granada",
+            "year": 1996,
+            "movie_id": "None",
+            "user_id": null,
+            "rating": null
+          },
+          {
+            "id": "573a139af29313caabcf01ce",
+            "title": "Death in Granada",
+            "year": 1996,
+            "movie_id": "None",
+            "user_id": null,
+            "rating": null
+          },
+          {
+            "id": "573a139af29313caabcf0aac",
+            "title": "Death in Granada",
+            "year": 1996,
+            "movie_id": "None",
+            "user_id": null,
+            "rating": null
+          }
+        ],
+        [
+          {
+            "id": "573a13b7f29313caabd4a24b",
+            "title": "Thirst",
+            "year": 2009,
+            "movie_id": "None",
+            "user_id": null,
+            "rating": null
+          },
+          {
+            "id": "573a13b7f29313caabd4a5a3",
+            "title": "Thirst",
+            "year": 2009,
+            "movie_id": "None",
+            "user_id": null,
+            "rating": null
+          }
+        ]
+      ]
+    },
+    "same_user_movie_votes": {
+      "groups": 458,
+      "documents": 916,
+      "excess_documents": 458,
+      "examples": [
+        [
+          {
+            "id": "6af3753e68313c9a2da09b64",
+            "title": null,
+            "year": null,
+            "movie_id": "573a1399f29313caabcedb2b",
+            "user_id": "usr_0262",
+            "rating": 4
+          },
+          {
+            "id": "6af3753e68313c9a2da0dacf",
+            "title": null,
+            "year": null,
+            "movie_id": "573a1399f29313caabcedb2b",
+            "user_id": "usr_0262",
+            "rating": 4
+          }
+        ],
+        [
+          {
+            "id": "6af3753e68313c9a2da09c21",
+            "title": null,
+            "year": null,
+            "movie_id": "573a13b5f29313caabd440cb",
+            "user_id": "usr_0305",
+            "rating": 3
+          },
+          {
+            "id": "6af3753e68313c9a2da0e429",
+            "title": null,
+            "year": null,
+            "movie_id": "573a13b5f29313caabd440cb",
+            "user_id": "usr_0305",
+            "rating": 3
+          }
+        ],
+        [
+          {
+            "id": "6af3753e68313c9a2da0e42f",
+            "title": null,
+            "year": null,
+            "movie_id": "573a13adf29313caabd2b6bb",
+            "user_id": "usr_0306",
+            "rating": 3
+          },
+          {
+            "id": "6af3753e68313c9a2da09cbc",
+            "title": null,
+            "year": null,
+            "movie_id": "573a13adf29313caabd2b6bb",
+            "user_id": "usr_0306",
+            "rating": 3
+          }
+        ]
+      ]
+    }
+  },
+  "examples": {
+    "movie_runtime_missing": [
+      {
+        "collection": "movies",
+        "id": "573a13b2f29313caabd3abd0",
+        "title": "Kidulthood",
+        "field": "runtime",
+        "before": null,
+        "observation": "Desconocida; no convertir en cero."
+      },
+      {
+        "collection": "movies",
+        "id": "573a13dbf29313caabdb0040",
+        "title": "Bridegroom",
+        "field": "runtime",
+        "before": null,
+        "observation": "Desconocida; no convertir en cero."
+      },
+      {
+        "collection": "movies",
+        "id": "573a13baf29313caabd51212",
+        "title": "Mercury Man",
+        "field": "runtime",
+        "before": null,
+        "observation": "Desconocida; no convertir en cero."
+      }
+    ],
+    "movie_year_missing": [
+      {
+        "collection": "movies",
+        "id": "573a13bbf29313caabd55537",
+        "title": "Patti Smith: Dream of Life",
+        "field": "year",
+        "before": null,
+        "observation": "No inventar el año; intentar recuperar de una fuente corroborante."
+      },
+      {
+        "collection": "movies",
+        "id": "573a139af29313caabcef285",
+        "title": "Funny Bones",
+        "field": "year",
+        "before": null,
+        "observation": "No inventar el año; intentar recuperar de una fuente corroborante."
+      },
+      {
+        "collection": "movies",
+        "id": "573a13c2f29313caabd687c8",
+        "title": "Sound of Noise",
+        "field": "year",
+        "before": null,
+        "observation": "No inventar el año; intentar recuperar de una fuente corroborante."
+      }
+    ],
+    "movie_year_string": [
+      {
+        "collection": "movies",
+        "id": "573a1392f29313caabcda241",
+        "title": "The Black Cat",
+        "field": "year",
+        "before": "circa 1934",
+        "observation": "Clasificar formatos numéricos, circa y rangos antes de convertir."
+      },
+      {
+        "collection": "movies",
+        "id": "573a1397f29313caabce7c93",
+        "title": "The Hitch Hikers Guide to the Galaxy",
+        "field": "year",
+        "before": "1981è",
+        "observation": "Clasificar formatos numéricos, circa y rangos antes de convertir."
+      },
+      {
+        "collection": "movies",
+        "id": "573a13acf29313caabd27dc1",
+        "title": "Zhou Yu de huo che",
+        "field": "year",
+        "before": "circa 2002",
+        "observation": "Clasificar formatos numéricos, circa y rangos antes de convertir."
+      }
+    ],
+    "movie_year_approximate": [
+      {
+        "collection": "movies",
+        "id": "573a1392f29313caabcda241",
+        "title": "The Black Cat",
+        "field": "year",
+        "before": "circa 1934",
+        "observation": "Conservar indicador de aproximación si se extrae el año."
+      },
+      {
+        "collection": "movies",
+        "id": "573a13acf29313caabd27dc1",
+        "title": "Zhou Yu de huo che",
+        "field": "year",
+        "before": "circa 2002",
+        "observation": "Conservar indicador de aproximación si se extrae el año."
+      },
+      {
+        "collection": "movies",
+        "id": "573a1391f29313caabcd8a4c",
+        "title": "   The Cameraman",
+        "field": "year",
+        "before": "circa 1928",
+        "observation": "Conservar indicador de aproximación si se extrae el año."
+      }
+    ],
+    "movie_imdb_rating_string": [
+      {
+        "collection": "movies",
+        "id": "573a1399f29313caabcec871",
+        "title": "Highway 61",
+        "field": "imdb.rating",
+        "before": "7.2",
+        "observation": "Convertir número válido o vacío a null, sin inventar calificación."
+      },
+      {
+        "collection": "movies",
+        "id": "573a13c3f29313caabd69514",
+        "title": "Plastic Planet",
+        "field": "imdb.rating",
+        "before": "7.3",
+        "observation": "Convertir número válido o vacío a null, sin inventar calificación."
+      },
+      {
+        "collection": "movies",
+        "id": "573a1396f29313caabce4ed8",
+        "title": "Battle for the Planet of the Apes",
+        "field": "imdb.rating",
+        "before": "5.5",
+        "observation": "Convertir número válido o vacío a null, sin inventar calificación."
+      }
+    ],
+    "movie_imdb_votes_string": [
+      {
+        "collection": "movies",
+        "id": "573a13c2f29313caabd67674",
+        "title": "Neon Flesh",
+        "field": "imdb.votes",
+        "before": "1,208",
+        "observation": "Quitar separadores de miles y convertir a entero no negativo."
+      },
+      {
+        "collection": "movies",
+        "id": "573a139ef29313caabcfee0c",
+        "title": "Quills",
+        "field": "imdb.votes",
+        "before": "42,789",
+        "observation": "Quitar separadores de miles y convertir a entero no negativo."
+      },
+      {
+        "collection": "movies",
+        "id": "573a13f0f29313caabddad95",
+        "title": "Elephant Song",
+        "field": "imdb.votes",
+        "before": "798",
+        "observation": "Quitar separadores de miles y convertir a entero no negativo."
+      }
+    ],
+    "movie_genres_string": [
+      {
+        "collection": "movies",
+        "id": "573a1398f29313caabceacb4",
+        "title": "Apartment Zero",
+        "field": "genres",
+        "before": "Drama / Thriller",
+        "observation": "Separar por coma, barra o pipe, quitar espacios y deduplicar."
+      },
+      {
+        "collection": "movies",
+        "id": "573a13eff29313caabdd8db5",
+        "title": "Felix and Meira",
+        "field": "genres",
+        "before": "Drama / Romance",
+        "observation": "Separar por coma, barra o pipe, quitar espacios y deduplicar."
+      },
+      {
+        "collection": "movies",
+        "id": "573a1395f29313caabce1eb3",
+        "title": "Black Peter",
+        "field": "genres",
+        "before": "Comedy|Drama",
+        "observation": "Separar por coma, barra o pipe, quitar espacios y deduplicar."
+      }
+    ],
+    "movie_title_whitespace": [
+      {
+        "collection": "movies",
+        "id": "573a13c0f29313caabd60bfb",
+        "title": "  Beastly",
+        "field": "title",
+        "before": "  Beastly",
+        "observation": "Normalizar espacios, conservando el título original en auditoría."
+      },
+      {
+        "collection": "movies",
+        "id": "573a1394f29313caabcdeb1c",
+        "title": " Miss Julie",
+        "field": "title",
+        "before": " Miss Julie",
+        "observation": "Normalizar espacios, conservando el título original en auditoría."
+      },
+      {
+        "collection": "movies",
+        "id": "573a13a6f29313caabd18c58",
+        "title": "Lathe of Heaven  ",
+        "field": "title",
+        "before": "Lathe of Heaven  ",
+        "observation": "Normalizar espacios, conservando el título original en auditoría."
+      }
+    ],
+    "movie_imdb_rating_out_of_range": [
+      {
+        "collection": "movies",
+        "id": "573a13a9f29313caabd1e5a5",
+        "title": "Immortal (Ad Vitam)",
+        "field": "imdb.rating",
+        "before": 60.0,
+        "observation": "No dividir por diez automáticamente: corroborar escala o dejar null."
+      },
+      {
+        "collection": "movies",
+        "id": "573a1393f29313caabcdde5a",
+        "title": "The Emperor Waltz",
+        "field": "imdb.rating",
+        "before": 62.0,
+        "observation": "No dividir por diez automáticamente: corroborar escala o dejar null."
+      },
+      {
+        "collection": "movies",
+        "id": "573a13a0f29313caabd02a73",
+        "title": "Small Time Crooks",
+        "field": "imdb.rating",
+        "before": -1.0,
+        "observation": "No dividir por diez automáticamente: corroborar escala o dejar null."
+      }
+    ],
+    "movie_runtime_string": [
+      {
+        "collection": "movies",
+        "id": "573a1394f29313caabce05e0",
+        "title": "Gunfight at the O.K. Corral",
+        "field": "runtime",
+        "before": "122",
+        "observation": "Convertir minutos o h/m explícitos a minutos enteros."
+      },
+      {
+        "collection": "movies",
+        "id": "573a1398f29313caabcebb4f",
+        "title": "Valmont",
+        "field": "runtime",
+        "before": "137",
+        "observation": "Convertir minutos o h/m explícitos a minutos enteros."
+      },
+      {
+        "collection": "movies",
+        "id": "573a13eaf29313caabdce343",
+        "title": "1001 Grams",
+        "field": "runtime",
+        "before": "93",
+        "observation": "Convertir minutos o h/m explícitos a minutos enteros."
+      }
+    ],
+    "movie_runtime_nonpositive": [
+      {
+        "collection": "movies",
+        "id": "573a13a0f29313caabd02a73",
+        "title": "Small Time Crooks",
+        "field": "runtime",
+        "before": -94,
+        "observation": "No asumir valor absoluto: corroborar o marcar duración desconocida."
+      },
+      {
+        "collection": "movies",
+        "id": "573a13b0f29313caabd32e94",
+        "title": "Underworld: Evolution",
+        "field": "runtime",
+        "before": -106,
+        "observation": "No asumir valor absoluto: corroborar o marcar duración desconocida."
+      },
+      {
+        "collection": "movies",
+        "id": "573a1399f29313caabcecf58",
+        "title": "Boomerang",
+        "field": "runtime",
+        "before": -117,
+        "observation": "No asumir valor absoluto: corroborar o marcar duración desconocida."
+      }
+    ],
+    "movie_genres_missing": [
+      {
+        "collection": "movies",
+        "id": "573a13d2f29313caabd90999",
+        "title": "Winter in the Blood",
+        "field": "genres",
+        "before": null,
+        "observation": "Representar como lista vacía; no inferir géneros sin evidencia."
+      },
+      {
+        "collection": "movies",
+        "id": "573a13c7f29313caabd75d36",
+        "title": "My Flesh My Blood",
+        "field": "genres",
+        "before": null,
+        "observation": "Representar como lista vacía; no inferir géneros sin evidencia."
+      },
+      {
+        "collection": "movies",
+        "id": "573a13e5f29313caabdc28b0",
+        "title": "Finding Christmas",
+        "field": "genres",
+        "before": null,
+        "observation": "Representar como lista vacía; no inferir géneros sin evidencia."
+      }
+    ],
+    "movie_year_range_or_unparsed": [
+      {
+        "collection": "movies",
+        "id": "573a13baf29313caabd521ac",
+        "title": "   Death Note",
+        "field": "year",
+        "before": "2006è2007",
+        "observation": "Puede ser un rango legítimo de una serie; preservar extremos y tipo de contenido."
+      },
+      {
+        "collection": "movies",
+        "id": "573a13bdf29313caabd586eb",
+        "title": "Hellsing Ultimate",
+        "field": "year",
+        "before": "2006è2012",
+        "observation": "Puede ser un rango legítimo de una serie; preservar extremos y tipo de contenido."
+      },
+      {
+        "collection": "movies",
+        "id": "573a1399f29313caabced750",
+        "title": "Babylon 5",
+        "field": "year",
+        "before": "1994è1998",
+        "observation": "Puede ser un rango legítimo de una serie; preservar extremos y tipo de contenido."
+      }
+    ],
+    "review_rating_invalid": [
+      {
+        "collection": "reviews",
+        "id": "6af3753e68313c9a2da1372a",
+        "title": null,
+        "field": "rating",
+        "before": 10,
+        "observation": "No recortar a 1/5: descartar el valor e inferir por texto útil o conservar null."
+      },
+      {
+        "collection": "reviews",
+        "id": "6af3753e68313c9a2da15f93",
+        "title": null,
+        "field": "rating",
+        "before": 0,
+        "observation": "No recortar a 1/5: descartar el valor e inferir por texto útil o conservar null."
+      },
+      {
+        "collection": "reviews",
+        "id": "6af3753e68313c9a2da0a513",
+        "title": null,
+        "field": "rating",
+        "before": 0,
+        "observation": "No recortar a 1/5: descartar el valor e inferir por texto útil o conservar null."
+      }
+    ],
+    "review_short_comment": [
+      {
+        "collection": "reviews",
+        "id": "6af3753e68313c9a2da0eb98",
+        "title": null,
+        "field": "comment",
+        "before": "idk",
+        "observation": "Texto corto no equivale a spam: clasificar sin borrarlo automáticamente."
+      },
+      {
+        "collection": "reviews",
+        "id": "6af3753e68313c9a2da12fb8",
+        "title": null,
+        "field": "comment",
+        "before": "movie",
+        "observation": "Texto corto no equivale a spam: clasificar sin borrarlo automáticamente."
+      },
+      {
+        "collection": "reviews",
+        "id": "6af3753e68313c9a2da15237",
+        "title": null,
+        "field": "comment",
+        "before": "ok",
+        "observation": "Texto corto no equivale a spam: clasificar sin borrarlo automáticamente."
+      }
+    ],
+    "review_rating_null": [
+      {
+        "collection": "reviews",
+        "id": "6af3753e68313c9a2da164e4",
+        "title": null,
+        "field": "rating",
+        "before": null,
+        "observation": "Inferencia semántica con LLM cuando existe texto informativo."
+      },
+      {
+        "collection": "reviews",
+        "id": "6af3753e68313c9a2da128b1",
+        "title": null,
+        "field": "rating",
+        "before": null,
+        "observation": "Inferencia semántica con LLM cuando existe texto informativo."
+      },
+      {
+        "collection": "reviews",
+        "id": "6af3753e68313c9a2da12bf5",
+        "title": null,
+        "field": "rating",
+        "before": null,
+        "observation": "Inferencia semántica con LLM cuando existe texto informativo."
+      }
+    ],
+    "review_rating_string": [
+      {
+        "collection": "reviews",
+        "id": "6af3753e68313c9a2da11ff6",
+        "title": null,
+        "field": "rating",
+        "before": "4",
+        "observation": "Convertir solo enteros de 1 a 5; validar después de la conversión."
+      },
+      {
+        "collection": "reviews",
+        "id": "6af3753e68313c9a2da0ed59",
+        "title": null,
+        "field": "rating",
+        "before": "3",
+        "observation": "Convertir solo enteros de 1 a 5; validar después de la conversión."
+      },
+      {
+        "collection": "reviews",
+        "id": "6af3753e68313c9a2da0a50c",
+        "title": null,
+        "field": "rating",
+        "before": "3",
+        "observation": "Convertir solo enteros de 1 a 5; validar después de la conversión."
+      }
+    ],
+    "review_date_ambiguous_day_month": [
+      {
+        "collection": "reviews",
+        "id": "6af3753e68313c9a2da0d98b",
+        "title": null,
+        "field": "date",
+        "before": "06/04/2024",
+        "observation": "Convertir solo fechas recuperables; no usar la fecha actual para yesterday/circa ni adivinar día/mes."
+      },
+      {
+        "collection": "reviews",
+        "id": "6af3753e68313c9a2da102db",
+        "title": null,
+        "field": "date",
+        "before": "12/09/2023",
+        "observation": "Convertir solo fechas recuperables; no usar la fecha actual para yesterday/circa ni adivinar día/mes."
+      },
+      {
+        "collection": "reviews",
+        "id": "6af3753e68313c9a2da0c1fb",
+        "title": null,
+        "field": "date",
+        "before": "01/09/2024",
+        "observation": "Convertir solo fechas recuperables; no usar la fecha actual para yesterday/circa ni adivinar día/mes."
+      }
+    ],
+    "review_date_iso_string": [
+      {
+        "collection": "reviews",
+        "id": "6af3753e68313c9a2da0b8a1",
+        "title": null,
+        "field": "date",
+        "before": "2026-02-18",
+        "observation": "Convertir solo fechas recuperables; no usar la fecha actual para yesterday/circa ni adivinar día/mes."
+      },
+      {
+        "collection": "reviews",
+        "id": "6af3753e68313c9a2da0fb64",
+        "title": null,
+        "field": "date",
+        "before": "2026-01-30",
+        "observation": "Convertir solo fechas recuperables; no usar la fecha actual para yesterday/circa ni adivinar día/mes."
+      },
+      {
+        "collection": "reviews",
+        "id": "6af3753e68313c9a2da14034",
+        "title": null,
+        "field": "date",
+        "before": "2023-10-11",
+        "observation": "Convertir solo fechas recuperables; no usar la fecha actual para yesterday/circa ni adivinar día/mes."
+      }
+    ],
+    "review_spam_candidate": [
+      {
+        "collection": "reviews",
+        "id": "6af3753e68313c9a2da0c8cc",
+        "title": null,
+        "field": "comment",
+        "before": "asdf",
+        "observation": "Clasificar texto basura; preservar voto válido si la política separa voto de comentario."
+      },
+      {
+        "collection": "reviews",
+        "id": "6af3753e68313c9a2da0ae9b",
+        "title": null,
+        "field": "comment",
+        "before": "test",
+        "observation": "Clasificar texto basura; preservar voto válido si la política separa voto de comentario."
+      },
+      {
+        "collection": "reviews",
+        "id": "6af3753e68313c9a2da124b4",
+        "title": null,
+        "field": "comment",
+        "before": "???",
+        "observation": "Clasificar texto basura; preservar voto válido si la política separa voto de comentario."
+      }
+    ],
+    "review_date_imprecise": [
+      {
+        "collection": "reviews",
+        "id": "6af3753e68313c9a2da11153",
+        "title": null,
+        "field": "date",
+        "before": "yesterday",
+        "observation": "Convertir solo fechas recuperables; no usar la fecha actual para yesterday/circa ni adivinar día/mes."
+      },
+      {
+        "collection": "reviews",
+        "id": "6af3753e68313c9a2da15326",
+        "title": null,
+        "field": "date",
+        "before": "yesterday",
+        "observation": "Convertir solo fechas recuperables; no usar la fecha actual para yesterday/circa ni adivinar día/mes."
+      },
+      {
+        "collection": "reviews",
+        "id": "6af3753e68313c9a2da0f838",
+        "title": null,
+        "field": "date",
+        "before": "yesterday",
+        "observation": "Convertir solo fechas recuperables; no usar la fecha actual para yesterday/circa ni adivinar día/mes."
+      }
+    ],
+    "review_orphan": [
+      {
+        "collection": "reviews",
+        "id": "6af3753f68313c9a2da18b29",
+        "title": null,
+        "field": "movie_id",
+        "before": {
+          "$oid": "6af3753e68313c9a2da09cfb"
+        },
+        "observation": "Referencia inexistente incluso antes de deduplicar películas."
+      },
+      {
+        "collection": "reviews",
+        "id": "6af3753f68313c9a2da18b41",
+        "title": null,
+        "field": "movie_id",
+        "before": {
+          "$oid": "6af3753e68313c9a2da09cfd"
+        },
+        "observation": "Referencia inexistente incluso antes de deduplicar películas."
+      },
+      {
+        "collection": "reviews",
+        "id": "6af3753f68313c9a2da18aac",
+        "title": null,
+        "field": "movie_id",
+        "before": {
+          "$oid": "6af3753e68313c9a2da09d07"
+        },
+        "observation": "Referencia inexistente incluso antes de deduplicar películas."
+      }
+    ],
+    "review_date_epoch_ms": [
+      {
+        "collection": "reviews",
+        "id": "6af3753e68313c9a2da13198",
+        "title": null,
+        "field": "date",
+        "before": 1707057516000,
+        "observation": "Convertir solo fechas recuperables; no usar la fecha actual para yesterday/circa ni adivinar día/mes."
+      },
+      {
+        "collection": "reviews",
+        "id": "6af3753e68313c9a2da100ce",
+        "title": null,
+        "field": "date",
+        "before": 1720527134000,
+        "observation": "Convertir solo fechas recuperables; no usar la fecha actual para yesterday/circa ni adivinar día/mes."
+      },
+      {
+        "collection": "reviews",
+        "id": "6af3753e68313c9a2da0f263",
+        "title": null,
+        "field": "date",
+        "before": 1750458205000,
+        "observation": "Convertir solo fechas recuperables; no usar la fecha actual para yesterday/circa ni adivinar día/mes."
+      }
+    ],
+    "review_date_day_month_year": [
+      {
+        "collection": "reviews",
+        "id": "6af3753e68313c9a2da0bde3",
+        "title": null,
+        "field": "date",
+        "before": "14/04/2026",
+        "observation": "Convertir solo fechas recuperables; no usar la fecha actual para yesterday/circa ni adivinar día/mes."
+      },
+      {
+        "collection": "reviews",
+        "id": "6af3753e68313c9a2da10d1c",
+        "title": null,
+        "field": "date",
+        "before": "23/07/2023",
+        "observation": "Convertir solo fechas recuperables; no usar la fecha actual para yesterday/circa ni adivinar día/mes."
+      },
+      {
+        "collection": "reviews",
+        "id": "6af3753e68313c9a2da0b60c",
+        "title": null,
+        "field": "date",
+        "before": "16/08/2026",
+        "observation": "Convertir solo fechas recuperables; no usar la fecha actual para yesterday/circa ni adivinar día/mes."
+      }
+    ]
+  }
+}
