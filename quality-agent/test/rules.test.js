@@ -1,10 +1,25 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseYear, parseRuntime, parseDate, movieChanges, reviewChanges, chooseReview, identity } from "../src/rules.js";
+import {
+  parseYear,
+  parseRuntime,
+  parseDate,
+  movieChanges,
+  reviewChanges,
+  chooseReview,
+  identity,
+} from "../src/rules.js";
 
 test("años aproximados y rangos conservan su significado", () => {
-  assert.deepEqual(parseYear("circa 1994"), { year: 1994, year_precision: "approximate" });
-  assert.deepEqual(parseYear("1994è1998"), { year: 1994, year_end: 1998, year_precision: "range" });
+  assert.deepEqual(parseYear("circa 1994"), {
+    year: 1994,
+    year_precision: "approximate",
+  });
+  assert.deepEqual(parseYear("1994è1998"), {
+    year: 1994,
+    year_end: 1998,
+    year_precision: "range",
+  });
   assert.deepEqual(parseYear("1994è"), { year: 1994 });
   assert.equal(parseYear("desconocido").year, null);
 });
@@ -22,24 +37,53 @@ test("fechas ambiguas e imprecisas no se inventan", () => {
   assert.equal(parseDate("circa 2023").value, null);
   assert.equal(parseDate("31/02/2024").value, null);
   assert.equal(parseDate("2024-02-31").value, null);
-  assert.equal(parseDate("14/04/2026").value.toISOString(), "2026-04-14T00:00:00.000Z");
+  assert.equal(
+    parseDate("14/04/2026").value.toISOString(),
+    "2026-04-14T00:00:00.000Z",
+  );
   assert.equal(parseDate(1707057516000).value.getTime(), 1707057516000);
-  assert.equal(parseDate("2015-08-30 23:27:11.263000000").value.toISOString(), "2015-08-30T23:27:11.263Z");
+  assert.equal(
+    parseDate("2015-08-30 23:27:11.263000000").value.toISOString(),
+    "2015-08-30T23:27:11.263Z",
+  );
 });
 
 test("spam no destruye votos válidos y textos breves no son automáticamente spam", () => {
-  const changes = reviewChanges({ rating: 4, comment: "test", date: new Date() });
-  assert.ok(changes.some(c => c.field === "comment" && c.after === ""));
-  assert.ok(!changes.some(c => c.field === "rating"));
-  assert.ok(!reviewChanges({ rating: 4, comment: "good", date: new Date() }).some(c => c.field === "comment"));
-  assert.ok(reviewChanges({ rating: 999, comment: "A wonderful movie with excellent acting throughout.", date: new Date() }).some(c => c.field === "rating_status" && c.after === "pending_llm"));
+  const changes = reviewChanges({
+    rating: 4,
+    comment: "test",
+    date: new Date(),
+  });
+  assert.ok(changes.some((c) => c.field === "comment" && c.after === ""));
+  assert.ok(!changes.some((c) => c.field === "rating"));
+  assert.ok(
+    !reviewChanges({ rating: 4, comment: "good", date: new Date() }).some(
+      (c) => c.field === "comment",
+    ),
+  );
+  assert.ok(
+    reviewChanges({
+      rating: 999,
+      comment: "A wonderful movie with excellent acting throughout.",
+      date: new Date(),
+    }).some((c) => c.field === "rating_status" && c.after === "pending_llm"),
+  );
 });
 
 test("IMDb fuera de escala no se divide ni recorta", () => {
-  const changes = movieChanges({ title: "  Film ", year: 2000, runtime: 90, genres: "Drama / Comedy|Drama", imdb: { rating: 70, votes: "1,208" } });
-  assert.equal(changes.find(c => c.field === "imdb.rating").after, null);
-  assert.equal(changes.find(c => c.field === "imdb.votes").after, 1208);
-  assert.deepEqual(changes.find(c => c.field === "genres").after, ["Drama", "Comedy"]);
+  const changes = movieChanges({
+    title: "  Film ",
+    year: 2000,
+    runtime: 90,
+    genres: "Drama / Comedy|Drama",
+    imdb: { rating: 70, votes: "1,208" },
+  });
+  assert.equal(changes.find((c) => c.field === "imdb.rating").after, null);
+  assert.equal(changes.find((c) => c.field === "imdb.votes").after, 1208);
+  assert.deepEqual(changes.find((c) => c.field === "genres").after, [
+    "Drama",
+    "Comedy",
+  ]);
 });
 
 test("votos duplicados priorizan fecha fiable y tienen desempate estable", () => {
@@ -51,7 +95,13 @@ test("votos duplicados priorizan fecha fiable y tienen desempate estable", () =>
 });
 
 test("identidad exige evidencia adicional al título", () => {
-  const m = { title: "Film", year: 2000, type: "movie", directors: ["Director"], imdb: { id: 100 } };
+  const m = {
+    title: "Film",
+    year: 2000,
+    type: "movie",
+    directors: ["Director"],
+    imdb: { id: 100 },
+  };
   assert.notEqual(identity(m), identity({ ...m, year: 2001 }));
   assert.equal(identity({ ...m, directors: [] }), null);
 });

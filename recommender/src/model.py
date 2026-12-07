@@ -1,4 +1,4 @@
-"""Content retrieval prepared offline; HTTP only reads saved results."""
+"""Preparación de vecinos por contenido y perfiles de usuario."""
 from collections import Counter, defaultdict
 import math
 import re
@@ -54,7 +54,7 @@ def build_model(documents, progress=lambda *_: None, neighbors=NEIGHBORS, block_
         raise ValueError("El catálogo saneado está vacío")
     values = list(movies.values())
     ids = list(movies)
-    # Normalize each field group first: long plots must not drown out genres/directors.
+    # Normalizar por separado evita que una sinopsis larga opaque los metadatos.
     meta = counts([metadata(m) for m in values], token_pattern=r"(?u)\b\w+\b")
     plot = counts([m["plot"] for m in values], stop_words="english", max_features=20000, ngram_range=(1, 2))
     matrix = normalize(hstack([meta * math.sqrt(.75), plot * math.sqrt(.25)], format="csr"))
@@ -71,12 +71,12 @@ def build_model(documents, progress=lambda *_: None, neighbors=NEIGHBORS, block_
         quality[movie_id] = ((v * (r if v else mean) + threshold * mean) / (v + threshold)) / 10
     links = {}
     for offset in range(0, len(ids), block_size):
-        # At most block_size × N float32 scores; never an N × N dense matrix.
+        # Procesar bloques limita la memoria a block_size por N, en vez de N por N.
         similarities = (matrix[offset:offset + block_size] @ matrix.T).toarray()
         for row, scores in enumerate(similarities):
             index = offset + row
             scores[index] = -1
-            # Stable ID order breaks ties and excludes the actual ID (not simply first row).
+            # El catálogo está ordenado por ID para resolver empates de forma estable.
             order = np.argsort(-scores, kind="stable")[:neighbors]
             links[ids[index]] = [[ids[j], round(float(scores[j]), 6)] for j in order if scores[j] > 0]
         progress(min(offset + block_size, len(ids)), len(ids))
@@ -156,7 +156,7 @@ def profile(model, reviews, limit=PROFILE_SIZE):
     ranked.sort(key=lambda r: (-r["score"], r["id"]))
     mode = "personalized" if ranked else "popular"
     chosen = {r["id"] for r in ranked}
-    # Fallback also respects negative evidence and never recommends a reviewed movie.
+
     fallback = sorted((i for i in model["baseline"] if i not in seen and i not in chosen),
                       key=lambda i: (-(model["quality"][i] - .5 * negative[i] / max(negative_weight, 1)), i))
     ranked.extend({"id": i, "score": round(model["quality"][i], 6),

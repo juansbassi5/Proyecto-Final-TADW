@@ -28,7 +28,7 @@ def cleanup_signal(db):
     states = {s["_id"]: s for s in db.system_state.find({"_id": {"$in": ["deterministic_cleanup", "semantic_cleanup"]}})}
     if any(states.get(k, {}).get("status") != "complete" for k in ("deterministic_cleanup", "semantic_cleanup")):
         return None, "cleaning"
-    # The two persisted completion markers are the durable data-ready signal.
+    # Las marcas persistidas permiten arrancar aunque la limpieza ya haya terminado.
     payload = [{k: s.get(k) for k in ("_id", "version", "promptVersion", "completedAt", "digest")}
                for s in sorted(states.values(), key=lambda s: s["_id"])]
     signature = hashlib.sha256(json.dumps([MODEL_VERSION, payload], sort_keys=True, default=str).encode()).hexdigest()
@@ -162,7 +162,7 @@ class RecommendationService:
         return result
 
     def refresh_user(self, user_id):
-        # Single profile only; all movie-to-movie similarities remain unchanged.
+
         reviews = list(self.db.reviews.find({"user_id": user_id}, {"movie_id": 1, "rating": 1, "rating_status": 1}))
         result = self.make_profile(self.model, reviews)
         signature = self.model["signature"]
@@ -206,7 +206,7 @@ class RecommendationService:
                         channel.basic_reject(method.delivery_tag, requeue=False)
                         continue
                     self.refresh_user(user_id)
-                    # Persistence precedes ack. Re-delivery recomputes from DB, never adds votes.
+                    # Confirmar después de persistir; una reentrega relee el historial.
                     channel.basic_ack(method.delivery_tag)
                     log.info("[recommender] Perfil actualizado: %s", user_id)
             except Exception:

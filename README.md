@@ -37,7 +37,8 @@ El formulario permite publicar o actualizar puntuación y comentario juntos. La 
 publica en RabbitMQ y el servicio `ingestion` persiste la interacción y notifica al
 recomendador. La interfaz distingue envío en cola de valoración guardada.
 El arranque desde cero y el flujo funcional se validaron con el proyecto aislado
-`flix-prueba`. La traducción y el chat cinéfilo son mejoras opcionales no implementadas.
+`flix-prueba`. Incluye traducción de sinopsis y reseñas al español y un chat
+cinéfilo con contexto del catálogo, mediante un servicio local de IA independiente.
 Los archivos semilla conservan las anomalías originales; el procesamiento modifica MongoDB.
 
 ## API del catálogo
@@ -170,7 +171,7 @@ La primera construcción requiere Internet y tiempo para descargar la distribuci
 La imagen `docker/ollama` usa la distribución oficial de Ollama 0.5.7 y extrae solo
 el binario y las bibliotecas CPU mediante streaming. Excluye CUDA/ROCm para reducir
 el uso de disco; no necesita GPU. El LLM no publica puertos y comparte `inference`
-solo con `rating-agent`; `model_download` permite obtener el modelo.
+con `rating-agent` y `assistant`; `model_download` permite obtener el modelo.
 
 Procedimiento:
 
@@ -219,7 +220,7 @@ Luego el agente aplica la limpieza determinística y persiste su estado y audito
 MongoDB se declara saludable una vez finalizada y verificada la importación.
 
 En Docker Desktop aparece el proyecto `dcic-flix26`, con `frontend`, `api`, `mongo`,
-`rabbitmq`, `recommender`, `ingestion`, `ollama` y las tareas `quality-agent` y `rating-agent`.
+`rabbitmq`, `recommender`, `ingestion`, `assistant`, `ollama` y las tareas `quality-agent` y `rating-agent`.
 Las tareas de limpieza terminan con código 0; no son servidores permanentes.
 El panel de RabbitMQ está en <http://localhost:15672>, con usuario `flix` y
 contraseña local de desarrollo `flix-local`. Se pueden reemplazar mediante las
@@ -388,6 +389,9 @@ flowchart LR
   Ingestion -->|messaging: review.persisted| Rabbit
   Rabbit -->|messaging: review.persisted| Reco
   Reco --> Volume[(Volumen de modelo)]
+  API -->|assistance| Assistant[Traducción y chat]
+  Assistant -->|data| Mongo
+  Assistant -->|inference| Ollama[Ollama local]
 ```
 
 La red `recommendations` es interna y solo la comparten API y recomendador.
@@ -520,3 +524,136 @@ el modelo listo, no tiempos de inicialización ni descarga de imágenes.
 Para ejecutar las comprobaciones en la instancia de prueba, agregar
 `-p flix-prueba` después de `docker compose`. El comando de entrega habitual sigue
 siendo `docker compose up --build`.
+
+## Revisión de código
+
+Se retiraron estilos de la sección de novedades que ya no existe y comentarios
+redundantes; se unificó el formato de JavaScript, HTML y CSS para facilitar la lectura.
+Se conservaron los comentarios sobre orden de operaciones, recuperación y reglas de datos.
+
+La revisión corrigió validación de comentarios con letras Unicode, errores JSON/413,
+reconexión del publicador ante cierre del canal y mensajes sin ruta, respuestas de
+reseñas fuera de orden y bloqueo del formulario ante pérdida de estado. También
+se ajustó la herramienta de evaluación de ratings al host interno de MongoDB.
+Los errores de cliente no se presentan como fallos de disponibilidad.
+
+Tras los cambios pasaron 28 pruebas: 8 de API/ingesta/publicación, 12 de calidad y
+8 de recomendación. Se ejecutaron en contenedores temporales con MongoDB y RabbitMQ
+separados de los datos de la aplicación. La prueba real de reconexión requiere
+`TEST_RABBITMQ_HOST` apuntando a un broker desechable; se omite si no está definido.
+El resumen de hallazgos y alcance está en `docs/code-audit.json`.
+
+## Traducción al español y asistente cinéfilo
+
+El servicio `assistant` usa Node/Express y Ollama con `qwen2.5:3b`, separado de
+las consultas rápidas del recomendador. El modelo de 0,5B sigue dedicado a inferir
+ratings de limpieza; el de 3B se descarga automáticamente después de completar
+esa limpieza y se conserva en `ollama_data`. La descarga adicional es de unos
+1,9 GB; no requiere API keys, `.env` ni servicios externos de inferencia.
+
+### Traducción dinámica
+
+El selector de contenido permite Original o Español (IA). Al elegir español, las
+sinopsis/tramas visibles y los comentarios de la página de reseñas se traducen
+sin modificar los documentos originales. Los títulos y los nombres de la ficha
+se conservan; el prompt pide preservar también nombres propios dentro del texto.
+Se usa el texto completo mostrado (fullplot si existe; de lo contrario plot),
+dividido en fragmentos de hasta 1.100 caracteres para evitar truncarlo al inferir.
+Se admiten fuentes de hasta 50.000 caracteres. Las traducciones son generadas por
+un modelo pequeño y pueden contener errores de redacción o significado.
+
+Cada traducción queda persistida por hash del texto, nombres de contexto, idioma,
+versión del prompt, modelo y digest. Cambiar el comentario o sinopsis crea otra
+clave; no se devuelve una traducción antigua para un texto nuevo. Las respuestas
+completas se reutilizan al recargar o reiniciar. La primera petición puede tardar
+muchos segundos o minutos en CPU y varias reseñas se encolan; la interfaz muestra
+progreso, conserva el original y permite volver a él en cualquier momento.
+
+### Chat basado en catálogo
+
+El botón “Asistente cinéfilo” abre una conversación. Permite pedir sugerencias por
+género/período o consultar y comparar títulos del catálogo. Ejemplos:
+
+- “Recomendame ciencia ficción de los años 90, sin terror”.
+- “¿Qué tienen en común Inception e Interstellar?”.
+- “¿De qué trata?” después de una respuesta con películas.
+
+La recuperación interpreta géneros habituales en español/inglés, años, décadas y
+exclusiones simples, y reconoce títulos originales mencionados. Si no hay títulos
+ni filtros nuevos reutiliza las películas de la conversación anterior; sin contexto
+usa candidatas populares por votos IMDb. Es una recuperación acotada por reglas,
+no una búsqueda semántica arbitraria. Las restricciones que no reconoce no se
+convierten automáticamente en filtros garantizados.
+
+El LLM recibe solo las candidatas recuperadas y hasta seis turnos de contexto,
+acotados antes de inferir. Para comparaciones recibe coincidencias de géneros y
+directores calculadas desde Mongo; esas coincidencias se muestran aparte como
+evidencia. La salida estructurada solo puede seleccionar índices de las películas
+proporcionadas. El servidor valida la selección y dibuja tarjetas desde MongoDB,
+no desde títulos o enlaces inventados. Las preguntas explícitas sobre coincidencias de títulos se responden directamente
+con géneros y directores comunes, sin inferencia ni extrapolación de temas. Las otras
+respuestas usan el LLM. La respuesta narrativa puede equivocarse;
+se identifica como generada por IA. No reemplaza las recomendaciones personales
+ni afirma usar el historial del usuario activo.
+
+### Trabajos, caché y fallos
+
+- `POST /api/assistant/translations`: `{collection,id,field,language:"es"}`.
+  Solo admite `movies.plot`, `movies.fullplot` y `reviews.comment`; el servidor
+  obtiene el original desde MongoDB, no acepta un texto fuente arbitrario.
+- `POST /api/assistant/chat`: `{question,history}`. Consulta de 3–600 caracteres,
+  hasta seis turnos previos validados y tres referencias de película por turno.
+- `GET /api/assistant/jobs/:jobId`: `queued`, `running`, `complete` o `failed`.
+- `GET /api/assistant/status`: disponibilidad del modelo, independiente del
+  estado del recomendador y del catálogo.
+
+La API devuelve 202 con un identificador y la web consulta el progreso; no espera
+minutos dentro de la petición HTTP. El servicio mantiene una cola de trabajos en
+`assistant_jobs`, con un único generador con dos hilos de inferencia para controlar consumo CPU. Los chats
+tienen prioridad sobre traducciones aún en cola. Se limita a 40 trabajos pendientes;
+se devuelve 429 cuando se supera ese umbral. Una salida inválida o truncada marca
+fallo y ofrece reintento; no se presenta el original como si fuera traducción.
+Al reiniciar se recuperan trabajos en ejecución. Se despliega una sola instancia;
+varias réplicas requerirían bloqueos/leases antes de compartir la cola.
+
+Las traducciones se conservan; los trabajos de chat tienen TTL de siete días.
+El historial visible se mantiene en memoria del navegador y se pierde al recargar.
+Las preguntas enviadas quedan dentro de los trabajos persistidos hasta su vencimiento.
+No hay autenticación ni separación de historiales por cuenta: el alcance sigue
+siendo la demostración local con perfiles sintéticos. El texto se renderiza con
+textContent, sin ejecutar HTML de las respuestas.
+
+`assistant` pertenece a `data`, `inference` y `assistance` (interna), sin puertos
+publicados. La API comparte `assistance`; el frontend conserva únicamente `public`.
+El LLM no participa en endpoints de recomendaciones; su latencia se mide aparte.
+Las fuentes del modelo y protocolo son [Qwen 2.5 en Ollama](https://ollama.com/library/qwen2.5)
+y [API de generación estructurada](https://docs.ollama.com/api/generate).
+
+Archivos: `api/src/assistant.js` (servidor), `assistant-jobs.js` (cola y caché),
+`assistant-model.js` (Ollama y traducción), `assistant-catalog.js` (recuperación/chat),
+`assistant-proxy.js` (gateway), y `frontend/public/assistant-ui.js` (interfaz).
+Las pruebas `api/test/assistant.test.js` verifican contratos, selección restringida,
+fragmentación, caché, cambios de fuente y recuperación en una base temporal.
+
+Ollama se configura con `OLLAMA_MAX_LOADED_MODELS=1` para que el modelo de limpieza
+no compita en memoria con el asistente. La recuperación del chat usa hasta cuatro
+candidatas y sinopsis acotadas, y la generación usa hasta 260 tokens de respuesta.
+Las preguntas sobre coincidencias verificables evitan inferencia. Las mediciones
+bajo carga se registran junto con las pruebas de las funciones de IA.
+
+### Validación de las funciones de IA
+
+Se comprobaron con Ollama real una sinopsis, una reseña, una sugerencia por género/
+década y una comparación de títulos, además de 13 pruebas de API con Mongo y
+RabbitMQ temporales. La interfaz mostró los textos traducidos, permitió recuperar
+el original y abrió la ficha desde una tarjeta de chat. Tras reiniciar `assistant`,
+los cuatro resultados permanecieron iguales y repetir la traducción devolvió HTTP
+200 con la misma clave en unos 32 ms.
+
+Con inferencia activa, 200 consultas al recomendador (concurrencia 5) dieron
+p95 de 58,89 ms, p99 de 162,86 ms y máximo de 184,11 ms: el objetivo de 100 ms
+se alcanza en p95, pero algunas consultas aisladas lo superan. La primera respuesta
+generativa de chat medida tardó unos 198,5 segundos en esta CPU. Estos tiempos no
+son garantías para otros equipos. Las traducciones observadas fueron comprensibles
+pero literales y con errores de redacción. Resultados y alcance reproducible en
+`docs/assistant-validation.json`.

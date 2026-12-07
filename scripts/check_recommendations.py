@@ -50,7 +50,7 @@ def main():
         assert all(m.get("reason") for m in body["items"]), path
         return elapsed
 
-    # A short warmup precedes the measured mixed workload.
+    # Calentamiento previo a la muestra medida.
     for path in paths[:6]:
         measure(path)
     with ThreadPoolExecutor(max_workers=5) as executor:

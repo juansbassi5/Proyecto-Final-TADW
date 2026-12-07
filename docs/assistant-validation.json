@@ -1,0 +1,211 @@
+{
+  "validatedAt": "2026-12-07T00:26:55.170848+00:00",
+  "scope": "Demostración local Docker Compose. Traducción español y chat con Ollama real; no evaluación exhaustiva de calidad lingüística.",
+  "model": "qwen2.5:3b",
+  "promptVersion": 4,
+  "automatedTests": {
+    "apiPassed": 13,
+    "includes": [
+      "contratos y fragmentación",
+      "selección de películas restringida a catálogo",
+      "comparación verificable sin inferencia",
+      "caché e invalidación por fuente",
+      "recuperación de trabajos en Mongo temporal",
+      "reconexión RabbitMQ real"
+    ]
+  },
+  "realResults": {
+    "comparison": {
+      "jobId": "67a688c266f4fc81f09a4ffce9dc26031b9af24fcf76f2621e656a9d318ff41e",
+      "kind": "chat",
+      "status": "complete",
+      "model": "qwen2.5:3b",
+      "result": {
+        "answer": "«Interstellar» y «Inception» comparten la dirección de Christopher Nolan y los géneros Sci-Fi. Estas coincidencias están verificadas en el catálogo.",
+        "movies": [
+          {
+            "_id": "573a13b9f29313caabd4ddff",
+            "title": "Interstellar",
+            "year": 2014,
+            "genres": ["Adventure", "Drama", "Sci-Fi"],
+            "poster": "https://m.media-amazon.com/images/M/MV5BZjdkOTU3MDktN2IxOS00OGEyLWFmMjktY2FiMmZkNWIyODZiXkEyXkFqcGdeQXVyMTMxODk2OTU@._V1_SY1000_SX677_AL_.jpg",
+            "imdb": {
+              "rating": 8.7,
+              "votes": 699518,
+              "id": 816692
+            }
+          },
+          {
+            "_id": "573a13c5f29313caabd6ee61",
+            "title": "Inception",
+            "year": 2010,
+            "genres": ["Action", "Mystery", "Sci-Fi"],
+            "poster": "https://m.media-amazon.com/images/M/MV5BMjAxMzY3NjcxNF5BMl5BanBnXkFtZTcwNTI5OTM0Mw@@._V1_SY1000_SX677_AL_.jpg",
+            "imdb": {
+              "rating": 8.8,
+              "votes": 1294646,
+              "id": 1375666
+            }
+          }
+        ],
+        "generated": false,
+        "filters": {
+          "genres": [],
+          "excludedGenres": [],
+          "year": null
+        },
+        "source": "titles",
+        "commonFacts": {
+          "genres": ["Sci-Fi"],
+          "directors": ["Christopher Nolan"]
+        }
+      }
+    },
+    "recommendation": {
+      "jobId": "0afeb683a23505ed30f615ed1f50c276511f640ddb627aad0db21c1334e49ff8",
+      "kind": "chat",
+      "status": "complete",
+      "model": "qwen2.5:3b",
+      "result": {
+        "answer": "Recomiendo 'The Matrix' (1999), una película de ciencia ficción sin elementos de terror. También podrías disfrutar con 'Twelve Monkeys' (1995). Ambas películas cumplen con tu criterio de búsqueda.",
+        "movies": [
+          {
+            "_id": "573a139bf29313caabcf3d23",
+            "title": "The Matrix",
+            "year": 1999,
+            "genres": ["Action", "Sci-Fi"],
+            "poster": "https://m.media-amazon.com/images/M/MV5BNzQzOTk3OTAtNDQ0Zi00ZTVkLWI0MTEtMDllZjNkYzNjNTc4L2ltYWdlXkEyXkFqcGdeQXVyNjU0OTQ0OTY@._V1_SY1000_SX677_AL_.jpg",
+            "imdb": {
+              "rating": 8.7,
+              "votes": 1080566,
+              "id": 133093
+            }
+          },
+          {
+            "_id": "573a139af29313caabcef8be",
+            "title": "Twelve Monkeys",
+            "year": 1995,
+            "genres": ["Mystery", "Sci-Fi", "Thriller"],
+            "poster": "https://m.media-amazon.com/images/M/MV5BN2Y2OWU4MWMtNmIyMy00YzMyLWI0Y2ItMTcyZDc3MTdmZDU4XkEyXkFqcGdeQXVyMTQxNzMzNDI@._V1_SY1000_SX677_AL_.jpg",
+            "imdb": {
+              "rating": 8.1,
+              "votes": 420302,
+              "id": 114746
+            }
+          }
+        ],
+        "generated": true,
+        "filters": {
+          "genres": ["Sci-Fi"],
+          "excludedGenres": ["Horror"],
+          "year": {
+            "$gte": 1990,
+            "$lte": 1999
+          }
+        },
+        "source": "filters",
+        "commonFacts": {
+          "genres": ["Sci-Fi"],
+          "directors": []
+        }
+      }
+    },
+    "synopsis": {
+      "jobId": "f83fbdb662271be99bb9fb662187f460728243155ea94ce4ef68387527fcdb65",
+      "kind": "translation",
+      "status": "complete",
+      "model": "qwen2.5:3b",
+      "progress": {
+        "done": 1,
+        "total": 1
+      },
+      "result": {
+        "text": "En la historia de Hamlet como Kurosawa en el escándalo corporativo después de la guerra en Japón, un joven trataba de usar su posición al corazón de una empresa corrupta para exponer a los hombres responsables del fallecimiento de su padre.",
+        "language": "es",
+        "generated": true
+      }
+    },
+    "review": {
+      "jobId": "836d93cc37a9786cacf4c1bb47f0a16bcb1c7de3355c2d6d14c4040df6d83885",
+      "kind": "translation",
+      "status": "complete",
+      "model": "qwen2.5:3b",
+      "progress": {
+        "done": 1,
+        "total": 1
+      },
+      "result": {
+        "text": "Una entrada fuerte con muchas momentos memorables. La historia toma algunas vueltas predeterminadas, pero los golpes emocionales caen efectivamente. Un cuatro estrellas merecido.",
+        "language": "es",
+        "generated": true
+      }
+    }
+  },
+  "restartCache": {
+    "allCompletedJobsUnchangedAfterAssistantRestart": true,
+    "translationPostStatus": 200,
+    "sameJobId": true,
+    "translationCachedRequestMs": 32.22
+  },
+  "recommendationsWhileGenerating": {
+    "measuredAt": "2026-12-07T00:19:16.983437+00:00",
+    "base": "http://localhost:8080",
+    "scope": "Local HTTP via nginx and Node gateway; excludes poster downloads and cold initialization",
+    "requests": 200,
+    "concurrency": 5,
+    "modelStatus": {
+      "ready": true,
+      "phase": "ready",
+      "version": "content-count-v1",
+      "reusedModel": true,
+      "builtAt": "2026-12-06T21:04:27.916391+00:00",
+      "movies": 19168,
+      "users": 2000,
+      "startupSeconds": 2.985
+    },
+    "latencyMs": {
+      "median": 23.34,
+      "p95": 58.89,
+      "p99": 162.86,
+      "max": 184.11
+    },
+    "checks": [
+      "valid user bounds",
+      "invalid parameters rejected",
+      "missing movie 404",
+      "no duplicates",
+      "similar excludes reference",
+      "nonempty explanations"
+    ]
+  },
+  "browserChecks": [
+    "Selector Original/Español en ficha",
+    "Sinopsis y reseña traducidas visibles",
+    "Volver a original sin modificar Mongo",
+    "Chat generativo en español con filtros de década y género",
+    "Tarjeta de chat abre ficha correcta"
+  ],
+  "networkIsolation": {
+    "checkedAt": "2026-12-07T00:17:50.729999+00:00",
+    "project": "dcic-flix26",
+    "frontendNetworks": ["dcic-flix26_public"],
+    "mongoNetworks": ["dcic-flix26_data"],
+    "dnsMongoResolved": false,
+    "tcpMongoChecks": [
+      {
+        "address": "192.168.16.2",
+        "connected": false
+      }
+    ],
+    "apiControlConnected": true,
+    "runningPublishedPorts": {},
+    "note": "Mongo has no published ports."
+  },
+  "limitations": [
+    "Traducciones literales y errores de redacción observados; siempre se conserva el original.",
+    "Primera respuesta de chat generativa medida: unos 198,5 segundos en CPU; caché y comparaciones verificables son rápidas.",
+    "p95 del recomendador bajo inferencia: 58,89 ms; p99 162,86 ms y máximo 184,11 ms. El objetivo menor a 100 ms no se cumple en todas las consultas.",
+    "Solo español como idioma destino. Recuperación por reglas y títulos, no búsqueda semántica arbitraria.",
+    "Una sola instancia de assistant; demostración local sin autenticación."
+  ]
+}

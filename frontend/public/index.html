@@ -1,70 +1,227 @@
 <!doctype html>
 <html lang="es">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#08080c">
-  <meta name="description" content="Explorá el universo del cine en DCIC Flix. Películas, historias y opiniones de la comunidad.">
-  <title>DCIC Flix · Historias que se quedan</title>
-  <link rel="stylesheet" href="/styles.css">
-  <script src="/app.js" type="module"></script>
-</head>
-<body>
-  <a class="skip" href="#catalogo">Ir al catálogo</a>
-  <header class="header">
-    <a class="brand" href="/" aria-label="DCIC Flix, inicio">dcic<span>flix</span><i></i></a>
-    <nav aria-label="Navegación principal">
-      <a class="nav-active" href="#catalogo">Explorar</a>
-      <a href="#generos">Géneros</a>
-    </nav>
-    <a class="search-shortcut" href="#busqueda" aria-label="Buscar películas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg></a>
-    <label class="profile"><span class="avatar" aria-hidden="true">U</span><span class="profile-copy">Tu perfil<select id="user" aria-label="Usuario activo"></select></span></label>
-  </header>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#08080c" />
+    <meta
+      name="description"
+      content="Explorá el universo del cine en DCIC Flix. Películas, historias y opiniones de la comunidad."
+    />
+    <title>DCIC Flix · Historias que se quedan</title>
+    <link rel="stylesheet" href="/styles.css" />
+    <script src="/app.js" type="module"></script>
+  </head>
+  <body>
+    <a class="skip" href="#catalogo">Ir al catálogo</a>
+    <header class="header">
+      <a class="brand" href="/" aria-label="DCIC Flix, inicio"
+        >dcic<span>flix</span><i></i
+      ></a>
+      <nav aria-label="Navegación principal">
+        <a class="nav-active" href="#catalogo">Explorar</a>
+        <a href="#generos">Géneros</a>
+      </nav>
+      <a class="search-shortcut" href="#busqueda" aria-label="Buscar películas"
+        ><svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.6"
+        >
+          <circle cx="10.5" cy="10.5" r="6.5" />
+          <path d="m16 16 5 5" /></svg
+      ></a>
+      <label class="language-control"
+        >Contenido
+        <select id="content-language" aria-label="Idioma de sinopsis y reseñas">
+          <option value="original">Original</option>
+          <option value="es">Español (IA)</option>
+        </select>
+      </label>
+      <label class="profile"
+        ><span class="avatar" aria-hidden="true">U</span
+        ><span class="profile-copy"
+          >Tu perfil<select
+            id="user"
+            aria-label="Usuario activo"
+          ></select></span
+      ></label>
+    </header>
 
-  <main>
-    <section class="hero" aria-labelledby="hero-title">
-      <div class="hero-copy">
-        <p class="eyebrow"><span></span> TU PRÓXIMA GRAN HISTORIA</p>
-        <h1 id="hero-title">Historias que<br>se <em>quedan.</em></h1>
-        <p class="hero-description">Clásicos que vuelven. Mundos por descubrir.<br>Un universo de cine, a tu manera.</p>
-        <a class="primary" href="#catalogo">Explorar películas</a>
-        <div class="hero-footnote"><span>CINE SIN ÉPOCAS</span><span>HISTORIAS SIN LÍMITES</span></div>
+    <main>
+      <section class="hero" aria-labelledby="hero-title">
+        <div class="hero-copy">
+          <p class="eyebrow"><span></span> TU PRÓXIMA GRAN HISTORIA</p>
+          <h1 id="hero-title">Historias que<br />se <em>quedan.</em></h1>
+          <p class="hero-description">
+            Clásicos que vuelven. Mundos por descubrir.<br />Un universo de
+            cine, a tu manera.
+          </p>
+          <a class="primary" href="#catalogo">Explorar películas</a>
+          <div class="hero-footnote">
+            <span>CINE SIN ÉPOCAS</span><span>HISTORIAS SIN LÍMITES</span>
+          </div>
+        </div>
+        <div class="poster-wall" id="poster-wall" aria-hidden="true"></div>
+        <span class="hero-caption">UNA HISTORIA PARA CADA VERSIÓN DE VOS.</span>
+      </section>
+
+      <div class="content">
+        <aside
+          class="preparation"
+          aria-label="Estado del catálogo"
+          aria-live="polite"
+        >
+          <span class="status-symbol" aria-hidden="true">◌</span>
+          <div>
+            <strong id="preparation-title">El catálogo ya está abierto</strong>
+            <p id="preparation-message">
+              Podés explorar películas y reseñas mientras comprobamos las
+              recomendaciones.
+            </p>
+          </div>
+          <span class="status-label" id="preparation-label">COMPROBANDO</span>
+        </aside>
+
+        <section
+          id="para-vos"
+          class="recommendations-section"
+          aria-labelledby="recommendations-title"
+        >
+          <div class="section-top">
+            <div>
+              <p class="eyebrow">EL CINE TAMBIÉN TE ENCUENTRA</p>
+              <h2 id="recommendations-title">Recomendadas para vos</h2>
+            </div>
+            <button id="refresh-recommendations" class="outline" disabled>
+              Actualizar
+            </button>
+          </div>
+          <p
+            id="recommendations-message"
+            class="recommendations-message"
+            role="status"
+          >
+            Preparando recomendaciones…
+          </p>
+          <div id="recommendations" class="movie-grid" aria-busy="true"></div>
+        </section>
+
+        <section id="catalogo" aria-labelledby="catalog-title">
+          <div class="section-top">
+            <div>
+              <p class="eyebrow">ENCONTRÁ TU PRÓXIMA FAVORITA</p>
+              <h2 id="catalog-title">Todo un mundo por descubrir</h2>
+            </div>
+            <span id="total" class="catalog-count"></span>
+          </div>
+          <form id="filters" class="filters" role="search">
+            <label class="search-field"
+              ><svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.6"
+                aria-hidden="true"
+              >
+                <circle cx="10.5" cy="10.5" r="6.5" />
+                <path d="m16 16 5 5" /></svg
+              ><input
+                id="busqueda"
+                name="search"
+                placeholder="Buscá una película, encontrá una historia"
+                maxlength="120"
+                autocomplete="off"
+                aria-label="Buscar por título"
+            /></label>
+            <label class="genre-label"
+              ><span class="sr-only">Filtrar por género</span
+              ><select id="genre" name="genre" aria-label="Filtrar por género">
+                <option value="">Todos los géneros</option>
+              </select></label
+            >
+            <button type="submit" class="primary">Buscar</button>
+          </form>
+          <div
+            id="generos"
+            class="genre-chips"
+            aria-label="Géneros destacados"
+          ></div>
+          <div class="results-top">
+            <span id="results-label">Todas las películas</span
+            ><button id="clear" class="text-button" hidden>
+              Limpiar filtros
+            </button>
+          </div>
+          <div id="catalog-message" role="status" aria-live="polite"></div>
+          <div id="movies" class="movie-grid" aria-busy="true"></div>
+          <div class="pagination">
+            <button id="previous" class="outline" disabled>Anterior</button
+            ><span id="page-label" aria-live="polite"></span
+            ><button id="next" class="outline" disabled>Siguiente</button>
+          </div>
+        </section>
       </div>
-      <div class="poster-wall" id="poster-wall" aria-hidden="true"></div>
-      <span class="hero-caption">UNA HISTORIA PARA CADA VERSIÓN DE VOS.</span>
-    </section>
+    </main>
+    <button
+      id="open-chat"
+      class="chat-launcher"
+      type="button"
+      aria-haspopup="dialog"
+    >
+      Asistente cinéfilo ✧
+    </button>
+    <dialog id="chat-dialog" aria-labelledby="chat-title">
+      <div class="chat-header">
+        <div>
+          <p class="eyebrow">CINE Y CONVERSACIÓN</p>
+          <h2 id="chat-title">Tu asistente cinéfilo</h2>
+        </div>
+        <button id="close-chat" class="outline" aria-label="Cerrar chat">
+          Cerrar
+        </button>
+      </div>
+      <p id="assistant-status" class="translation-status">
+        Consultando disponibilidad…
+      </p>
+      <div
+        id="chat-log"
+        class="chat-log"
+        role="log"
+        aria-live="polite"
+        aria-label="Conversación con el asistente"
+      >
+        <p class="chat-turn chat-assistant">
+          Podés pedirme películas del catálogo por género y época, o comparar
+          títulos. Por ejemplo: “¿Qué tienen en común Inception e Interstellar?”
+          o “Recomendame ciencia ficción de los años 90”.
+        </p>
+      </div>
+      <form id="chat-form">
+        <label for="chat-question" class="sr-only">Tu consulta sobre cine</label
+        ><textarea
+          id="chat-question"
+          required
+          minlength="3"
+          maxlength="600"
+          rows="2"
+          placeholder="¿Qué película tenés ganas de descubrir?"
+        ></textarea
+        ><button id="chat-send" class="primary" type="submit">Enviar</button>
+      </form>
+    </dialog>
+    <footer>
+      <a class="brand" href="/">dcic<span>flix</span><i></i></a
+      ><span>Hecho para quienes aman las buenas historias.</span
+      ><span>DCIC · UNS · 2026</span>
+    </footer>
 
-    <div class="content">
-      <aside class="preparation" aria-label="Estado del catálogo" aria-live="polite">
-        <span class="status-symbol" aria-hidden="true">◌</span>
-        <div><strong id="preparation-title">El catálogo ya está abierto</strong><p id="preparation-message">Podés explorar películas y reseñas mientras comprobamos las recomendaciones.</p></div>
-        <span class="status-label" id="preparation-label">COMPROBANDO</span>
-      </aside>
-
-      <section id="para-vos" class="recommendations-section" aria-labelledby="recommendations-title">
-        <div class="section-top"><div><p class="eyebrow">EL CINE TAMBIÉN TE ENCUENTRA</p><h2 id="recommendations-title">Recomendadas para vos</h2></div><button id="refresh-recommendations" class="outline" disabled>Actualizar</button></div>
-        <p id="recommendations-message" class="recommendations-message" role="status">Preparando recomendaciones…</p>
-        <div id="recommendations" class="movie-grid" aria-busy="true"></div>
-      </section>
-
-      <section id="catalogo" aria-labelledby="catalog-title">
-        <div class="section-top"><div><p class="eyebrow">ENCONTRÁ TU PRÓXIMA FAVORITA</p><h2 id="catalog-title">Todo un mundo por descubrir</h2></div><span id="total" class="catalog-count"></span></div>
-        <form id="filters" class="filters" role="search">
-          <label class="search-field"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><input id="busqueda" name="search" placeholder="Buscá una película, encontrá una historia" maxlength="120" autocomplete="off" aria-label="Buscar por título"></label>
-          <label class="genre-label"><span class="sr-only">Filtrar por género</span><select id="genre" name="genre" aria-label="Filtrar por género"><option value="">Todos los géneros</option></select></label>
-          <button type="submit" class="primary">Buscar</button>
-        </form>
-        <div id="generos" class="genre-chips" aria-label="Géneros destacados"></div>
-        <div class="results-top"><span id="results-label">Todas las películas</span><button id="clear" class="text-button" hidden>Limpiar filtros</button></div>
-        <div id="catalog-message" role="status" aria-live="polite"></div>
-        <div id="movies" class="movie-grid" aria-busy="true"></div>
-        <div class="pagination"><button id="previous" class="outline" disabled>Anterior</button><span id="page-label" aria-live="polite"></span><button id="next" class="outline" disabled>Siguiente</button></div>
-      </section>
-
-    </div>
-  </main>
-  <footer><a class="brand" href="/">dcic<span>flix</span><i></i></a><span>Hecho para quienes aman las buenas historias.</span><span>DCIC · UNS · 2026</span></footer>
-
-  <dialog id="movie-dialog" aria-labelledby="detail-title"><button class="close" id="close-dialog" aria-label="Cerrar detalle">×</button><div id="detail"></div></dialog>
-</body>
+    <dialog id="movie-dialog" aria-labelledby="detail-title">
+      <button class="close" id="close-dialog" aria-label="Cerrar detalle">
+        ×
+      </button>
+      <div id="detail"></div>
+    </dialog>
+  </body>
 </html>

@@ -46,7 +46,7 @@ def main():
         probes.append({'address': address, 'connected': False})
     control = run(*compose, 'exec', '-T', 'frontend', 'nc', '-z', '-v', '-w', '2', 'api', '3000')
     assert control.returncode == 0, 'Control positivo falló: frontend debe llegar a API'
-    # Mongo must have no published ports in the running container or Compose config.
+
     published = {k: v for k, v in mongo['NetworkSettings']['Ports'].items() if v}
     assert not published, 'El contenedor Mongo todavía publica puertos: aplicar Compose actualizado'
     config = run(*compose, 'config', '--format', 'json')

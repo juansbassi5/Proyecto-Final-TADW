@@ -1,0 +1,56 @@
+{
+  "checkedAt": "2026-12-06T23:47:14.098199+00:00",
+  "scope": "Revisión manual de servicios, contratos, frontend, comentarios y archivos; pruebas aisladas de regresión.",
+  "fixes": [
+    {
+      "file": "api/src/broker.js",
+      "issue": "Canal cerrado retenido por el publicador; confirmación sin comprobar ruta y sin limpieza completa de listeners.",
+      "change": "Invalidación de canal/conexión, publicación mandatory y rechazo por cierre o retorno; cierre de conexión si falla la topología."
+    },
+    {
+      "file": "api/src/interactions.js",
+      "issue": "Filtro ASCII podía rechazar reseñas con letras no ASCII.",
+      "change": "Validación de letras Unicode y regresión con texto acentuado."
+    },
+    {
+      "file": "api/src/errors.js",
+      "issue": "Cuerpos demasiado grandes tratados como 503; mensaje de JSON inválido poco claro.",
+      "change": "400/413 explícitos, límite 32 KiB para contenido multibyte permitido."
+    },
+    {
+      "file": "frontend/public/app.js",
+      "issue": "Respuestas de reseñas podían llegar fuera de orden; error de estado retenía habilitación anterior.",
+      "change": "Control de versión de consulta y deshabilitación ante pérdida de estado, con timeouts."
+    },
+    {
+      "file": "frontend/public/styles.css",
+      "issue": "Estilos de próximas novedades y aviso de espera sin elementos en la UI.",
+      "change": "Eliminados upcoming, coming-badge y paused."
+    },
+    {
+      "file": "quality-agent/src/evaluate-ratings.js",
+      "issue": "Host local antiguo de Mongo fuera de la topología actual.",
+      "change": "Valor predeterminado interno mongodb://mongo:27017."
+    }
+  ],
+  "cleanup": [
+    "Formato consistente en JS/HTML/CSS",
+    "Comentarios redundantes retirados; comentarios técnicos conservados en español",
+    "Metadata de npm predeterminada reemplazada por nombre/descripción privados"
+  ],
+  "validation": {
+    "apiTests": 8,
+    "qualityTests": 12,
+    "recommenderTests": 8,
+    "failed": 0,
+    "skipped": 0,
+    "environment": "MongoDB y RabbitMQ temporales, sin montar volúmenes de la aplicación",
+    "build": "API, frontend, quality-agent y recommender construidos correctamente"
+  },
+  "limits": [
+    "No constituye una certificación de seguridad ni una auditoría externa.",
+    "Autenticación y autorización no implementadas: entorno local y usuarios sintéticos según alcance académico.",
+    "Cambios del frontend verificados por sintaxis y revisión; no se repitió la demostración visual completa en esta auditoría.",
+    "Las correcciones no requieren volver a limpiar datos ni recalcular el modelo."
+  ]
+}

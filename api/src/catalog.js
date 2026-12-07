@@ -37,22 +37,41 @@ function literalRegex(text) {
 }
 
 function movieId(value) {
-  if (!/^[a-fA-F0-9]{24}$/.test(value)) badRequest("El ID de película no es válido.");
+  if (!/^[a-fA-F0-9]{24}$/.test(value))
+    badRequest("El ID de película no es válido.");
   return new ObjectId(value);
 }
 
 function genreList(value) {
-  const values = Array.isArray(value) ? value : typeof value === "string" ? [value] : [];
-  return [...new Set(values.filter(item => typeof item === "string")
-    .flatMap(item => item.split(/[,;|/]/)).map(item => item.trim()).filter(Boolean))];
+  const values = Array.isArray(value)
+    ? value
+    : typeof value === "string"
+      ? [value]
+      : [];
+  return [
+    ...new Set(
+      values
+        .filter((item) => typeof item === "string")
+        .flatMap((item) => item.split(/[,;|/]/))
+        .map((item) => item.trim())
+        .filter(Boolean),
+    ),
+  ];
 }
 
 function serializeMovie(movie) {
-  return { ...movie, _id: movie._id.toHexString(), genres: genreList(movie.genres) };
+  return {
+    ...movie,
+    _id: movie._id.toHexString(),
+    genres: genreList(movie.genres),
+  };
 }
 
 function paged(items, total, page, limit) {
-  return { items, pagination: { page, limit, total, pages: Math.ceil(total / limit) } };
+  return {
+    items,
+    pagination: { page, limit, total, pages: Math.ceil(total / limit) },
+  };
 }
 
 export function catalogRouter(db) {
@@ -81,13 +100,28 @@ export function catalogRouter(db) {
     const filter = {};
     if (search) filter.title = { $regex: literalRegex(search), $options: "i" };
     // También permite explorar géneros guardados como "Action, Drama" antes de la limpieza.
-    if (genre) filter.genres = {
-      $regex: `(?:^|[,;|/])\\s*${literalRegex(genre)}\\s*(?:[,;|/]|$)`, $options: "i",
-    };
+    if (genre)
+      filter.genres = {
+        $regex: `(?:^|[,;|/])\\s*${literalRegex(genre)}\\s*(?:[,;|/]|$)`,
+        $options: "i",
+      };
     const [items, total] = await Promise.all([
-      movies.find(filter, { projection: {
-        title: 1, year: 1, genres: 1, poster: 1, plot: 1, runtime: 1, imdb: 1,
-      } }).sort({ title: 1, _id: 1 }).skip(skip).limit(limit).toArray(),
+      movies
+        .find(filter, {
+          projection: {
+            title: 1,
+            year: 1,
+            genres: 1,
+            poster: 1,
+            plot: 1,
+            runtime: 1,
+            imdb: 1,
+          },
+        })
+        .sort({ title: 1, _id: 1 })
+        .skip(skip)
+        .limit(limit)
+        .toArray(),
       movies.countDocuments(filter),
     ]);
     res.json(paged(items.map(serializeMovie), total, page, limit));
@@ -95,22 +129,35 @@ export function catalogRouter(db) {
 
   router.get("/movies/:id", async (req, res) => {
     const movie = await movies.findOne({ _id: movieId(req.params.id) });
-    if (!movie) return res.status(404).json({ error: "Película no encontrada." });
+    if (!movie)
+      return res.status(404).json({ error: "Película no encontrada." });
     res.json(serializeMovie(movie));
   });
 
   router.get("/movies/:id/reviews", async (req, res) => {
     const id = movieId(req.params.id);
     const { page, limit, skip } = pagination(req.query);
-    if (!await movies.findOne({ _id: id }, { projection: { _id: 1 } })) {
+    if (!(await movies.findOne({ _id: id }, { projection: { _id: 1 } }))) {
       return res.status(404).json({ error: "Película no encontrada." });
     }
     const filter = { movie_id: id };
-    // _id da un orden estable aun cuando las fechas originales tienen tipos inconsistentes.
     const [items, total] = await Promise.all([
-      reviews.find(filter, { projection: {
-        movie_id: 1, user_id: 1, user_name: 1, rating: 1, rating_status: 1, comment: 1, date: 1,
-      } }).sort({ date: -1, _id: -1 }).skip(skip).limit(limit).toArray(),
+      reviews
+        .find(filter, {
+          projection: {
+            movie_id: 1,
+            user_id: 1,
+            user_name: 1,
+            rating: 1,
+            rating_status: 1,
+            comment: 1,
+            date: 1,
+          },
+        })
+        .sort({ date: -1, _id: -1 })
+        .skip(skip)
+        .limit(limit)
+        .toArray(),
       reviews.countDocuments(filter),
     ]);
     res.json(paged(items, total, page, limit));

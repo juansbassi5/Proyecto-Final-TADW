@@ -1,6 +1,29 @@
 name: dcic-flix26
 
 services:
+  assistant:
+    build: ./api
+    command: ["node", "src/assistant.js"]
+    restart: unless-stopped
+    environment:
+      MONGODB_URI: mongodb://mongo:27017
+      OLLAMA_URL: http://ollama:11434
+      ASSISTANT_MODEL: qwen2.5:3b
+    depends_on:
+      mongo:
+        condition: service_healthy
+      ollama:
+        condition: service_healthy
+    networks:
+      - data
+      - inference
+      - assistance
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:8001/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
   ingestion:
     build: ./api
     command: ["node", "src/consumer.js"]
@@ -50,6 +73,7 @@ services:
     restart: unless-stopped
     environment:
       OLLAMA_NUM_PARALLEL: 4
+      OLLAMA_MAX_LOADED_MODELS: 1
     volumes:
       - ollama_data:/root/.ollama
     networks:
@@ -112,6 +136,7 @@ services:
       PORT: 3000
       MONGODB_URI: mongodb://mongo:27017
       RECOMMENDER_URL: http://recommender:8000
+      ASSISTANT_URL: http://assistant:8001
       RABBITMQ_HOST: rabbitmq
       RABBITMQ_USER: ${RABBITMQ_USER:-flix}
       RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-flix-local}
@@ -125,6 +150,7 @@ services:
       - data
       - recommendations
       - messaging
+      - assistance
     healthcheck:
       test: [ "CMD", "node", "--input-type=module", "-e", "const response = await fetch('http://127.0.0.1:3000/health'); process.exit(response.ok ? 0 : 1)" ]
       interval: 10s
@@ -185,6 +211,8 @@ volumes:
   rabbitmq_data:
 
 networks:
+  assistance:
+    internal: true
   recommendations:
     internal: true
   inference:
