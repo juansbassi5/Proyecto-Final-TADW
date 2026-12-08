@@ -1,5 +1,6 @@
 import { MongoClient } from "mongodb";
 import { randomUUID } from "node:crypto";
+import { setTimeout as wait } from "node:timers/promises";
 import {
   PROMPT_VERSION,
   textHash,
@@ -10,7 +11,7 @@ import {
 
 import {defaultModel, endpoint} from "../../shared/gemini.mjs";
 const base = process.env.NODE_ENV === "test" && process.env.TEST_GEMINI_URL || endpoint;
-const model = process.env.GEMINI_MODEL || defaultModel;
+let activeModel = process.env.GEMINI_MODEL || defaultModel;
 const client = new MongoClient(
   process.env.MONGODB_URI || "mongodb://mongo:27017",
 );
@@ -19,6 +20,15 @@ let heartbeat;
 let locked = false;
 let leaseLost = false;
 let db;
+
+function canFallbackModel(error) {
+  return (
+    error.status === 503 ||
+    error.status === 429 ||
+    error.name === "TimeoutError" ||
+    error.message === "fetch failed"
+  );
+}
 
 async function apply(entry) {
   if (leaseLost) throw new Error("Se perdió el bloqueo de inferencia.");
@@ -115,7 +125,7 @@ try {
         $set: {
           status: "running",
           promptVersion: PROMPT_VERSION,
-          model,
+          model: activeModel,
           startedAt: new Date(),
         },
         $unset: { error: "" },
@@ -125,8 +135,56 @@ try {
     const audit = db.collection("quality_audit");
     for await (const entry of audit.find({ phase: "llm", status: "pending" }))
       await apply(entry);
-    const digest = await prepareModel(base, model);
-    await probe(base, model);
+    let digest;
+    const switchToDefaultModel = async (reason) => {
+      console.warn(
+        `[llm] ${activeModel} no disponible (${reason}); cambiando a ${defaultModel}.`,
+      );
+      activeModel = defaultModel;
+      digest = await prepareModel(base, activeModel);
+      await probe(base, activeModel);
+      await states.updateOne(
+        { _id: "semantic_cleanup" },
+        { $set: { model: activeModel, digest } },
+      );
+    };
+    const predictBatch = async (missing) => {
+      for (let attempt = 1; attempt <= 3; attempt++) {
+        try {
+          return await predict(base, activeModel, missing);
+        } catch (error) {
+          if (
+            base === endpoint &&
+            activeModel !== defaultModel &&
+            canFallbackModel(error)
+          ) {
+            await switchToDefaultModel(error.message);
+            attempt = 0;
+            continue;
+          }
+          if (attempt === 3) throw error;
+          console.log(
+            `[llm] Reintentando lote (${attempt}/3): ${error.message}`,
+          );
+          if (error.status === 503 || error.name === "TimeoutError" || error.message === "fetch failed")
+            await wait(5000);
+        }
+      }
+    };
+    try {
+      digest = await prepareModel(base, activeModel);
+      await probe(base, activeModel);
+    } catch (error) {
+      if (
+        base === endpoint &&
+        activeModel !== defaultModel &&
+        canFallbackModel(error)
+      ) {
+        await switchToDefaultModel(error.message);
+      } else {
+        throw error;
+      }
+    }
     const pending = await reviews
       .find({ rating_status: "pending_llm", rating: null })
       .sort({ _id: 1 })
@@ -155,23 +213,12 @@ try {
         else missing.push({ id, text: group[0].comment });
       }
       if (missing.length) {
-        let predictions;
-        for (let attempt = 1; attempt <= 3; attempt++) {
-          try {
-            predictions = await predict(base, model, missing);
-            break;
-          } catch (error) {
-            if (attempt === 3) throw error;
-            console.log(
-              `[llm] Reintentando lote por respuesta inválida: ${error.message}`,
-            );
-          }
-        }
+        const predictions = await predictBatch(missing);
         for (const prediction of predictions) {
           const hash = batch[prediction.id][0];
           const value = {
             _id: textHash(`${digest}:${PROMPT_VERSION}:${hash}`),
-            model,
+            model: activeModel,
             digest,
             promptVersion: PROMPT_VERSION,
             textHash: hash,
@@ -203,7 +250,7 @@ try {
             after: prediction.rating,
             reason: prediction.reason,
             llm: {
-              model,
+              model: activeModel,
               digest,
               reason: prediction.reason,
               promptVersion: PROMPT_VERSION,

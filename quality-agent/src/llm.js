@@ -35,10 +35,13 @@ export async function predict(base, model, inputs) {
       properties: { id: {type:"integer"}, rating: {type:"integer", minimum:1, maximum:5}, reason: {type:"string"} }
     } } }
   };
+  const options = /^gemini-3\.[5-8]-flash$/.test(model)
+    ? { thinkingBudget: 0 }
+    : undefined;
   const result = await generateJson(base, model, SYSTEM, {
     reviews: inputs.map(({id,text}) => ({id, text:text.slice(0,1600)})),
     task: "Return each input id and a reason of at most six words."
-  }, schema, 2048);
+  }, schema, 2048, options);
   return validatePredictions(result, inputs);
 }
 export const prepareModel = modelVersion;
