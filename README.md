@@ -41,7 +41,7 @@ Next.js genera las páginas del catálogo y de auditoría durante la construcci�
 ## 3. Limpieza e inferencia de ratings
 
 1. **Reglas determinísticas.** `quality-agent` normaliza títulos, años, duraciones, géneros, ratings IMDb y fechas. Al deduplicar películas reasigna las reseñas al registro conservado. También depura spam, reseñas huérfanas y votos duplicados por usuario y película. Las identidades ambiguas quedan en revisión.
-2. **Inferencia semántica.** Si una reseña válida tiene texto pero carece de nota, `rating-agent` pide a Gemini un entero de 1 a 5 y una justificación. Valida la respuesta, identifica la nota como estimada y reutiliza la inferencia para textos idénticos. En la validación previa con Ollama se imputaron **2.129 ratings a partir de 842 textos distintos**.
+2. **Inferencia semántica.** Si una reseña válida tiene texto pero carece de nota, `rating-agent` pide a Gemini un entero de 1 a 5 y una justificación. Valida la respuesta, identifica la nota como estimada y reutiliza la inferencia para textos idénticos.
 3. **Persistencia.** Cada corrección guarda su regla, motivo y valores anteriores y nuevos en `quality_audit`. Los agentes registran su finalización en `system_state`. El recomendador consulta esas marcas incluso si arranca después de que terminaron los agentes.
 
 ## 4. Auditoría visual
@@ -55,7 +55,7 @@ Se eligió **filtrado por contenido** porque una película con pocas reseñas pu
 - **Similares.** Python y scikit-learn representan los metadatos y la sinopsis con `CountVectorizer`. Los nombres conservan su rol para distinguir actuación de dirección. Con ambos grupos disponibles, la similitud coseno pondera 75 % los metadatos y 25 % el texto. Se calculan similitudes en bloques de 128 películas y se guardan los 50 vecinos positivos más cercanos por título.
 - **Calidad.** Dentro de esos vecinos se ordena por `similitud × (0,8 + 0,2 × Q)`. La calidad `Q` es el rating IMDb ponderado y normalizado a 0–1. Combina la media de la película y la del catálogo según la cantidad de votos, de modo que una sola nota alta tiene poca influencia.
 - **Para cada perfil.** Las notas 4–5 favorecen a los vecinos de las películas que gustaron, 1–2 los penalizan y 3 es neutral. La distancia a 3 determina el peso y una nota inferida pesa la mitad. Se excluyen películas ya reseñadas, se ajusta por calidad y se diversifican género y dirección. Cuando falta historial útil, se ofrecen títulos por calidad ponderada.
-- **Latencia y reinicio.** Los vecinos se guardan en el volumen del modelo y los perfiles en MongoDB. Las consultas HTTP leen resultados en memoria. Para 19.168 películas y 2.000 perfiles, la construcción inicial medida tardó 33,95 s y la reutilización, 2,85 s. En 200 consultas locales el p95 fue 9,10 ms. Con el asistente generando texto, el p95 fue 58,89 ms y el p99 llegó a 162,86 ms, por encima del objetivo de 100 ms. [Medición del recomendador](docs/recommender-validation.json) · [Medición con el asistente activo](docs/assistant-validation.json).
+- **Latencia y reinicio.** Los vecinos se guardan en el volumen del modelo y los perfiles en MongoDB. Las consultas HTTP leen resultados en memoria. Para 19.168 películas y 2.000 perfiles, la construcción inicial medida tardó 33,95 s y la reutilización, 2,85 s. En 200 consultas locales el p95 fue 9,10 ms. [Medición del recomendador](docs/recommender-validation.json).
 
 ## 6. IA en la interfaz
 
