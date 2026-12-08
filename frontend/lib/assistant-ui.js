@@ -1,7 +1,7 @@
 import { initInterfaceLanguage, updateInterfaceLanguage } from "./interface-language.js";
 let language = "original";
 let renderCard;
-const bindings = new Set();
+const bindings = new WeakMap();
 const history = [];
 const $ = (selector) => document.querySelector(selector);
 function element(tag, className, text) {
@@ -80,8 +80,6 @@ async function displayTranslation(binding) {
 }
 
 export function translatedText(original, descriptor, className = "") {
-  for (const previous of bindings)
-    if (!previous.box.isConnected) bindings.delete(previous);
   const box = element("div", "translated-content");
   const text = element("p", className, original);
   const status = element("p", "translation-status");
@@ -100,7 +98,7 @@ export function translatedText(original, descriptor, className = "") {
     generation: 0,
   };
   retry.addEventListener("click", () => displayTranslation(binding));
-  bindings.add(binding);
+  bindings.set(box, binding);
   // Iniciar cuando el llamador haya agregado el nodo a la ficha.
   queueMicrotask(() => {
     if (box.isConnected) displayTranslation(binding);
@@ -112,10 +110,10 @@ async function aiStatus() {
   try {
     const state = await request("/status");
     $("#assistant-status").textContent = state.ready
-      ? "IA local disponible. Las respuestas pueden tardar; las recomendaciones del catálogo siguen siendo instantáneas."
+      ? "Gemini está disponible."
       : state.phase === "cleaning"
         ? "La IA estará disponible después de la limpieza inicial. Podés seguir explorando."
-        : "Preparando el modelo local para traducción y chat…";
+        : "Conectando con Gemini…";
   } catch {
     $("#assistant-status").textContent =
       "La IA no está disponible temporalmente. El catálogo sigue abierto.";
@@ -131,9 +129,9 @@ function changeLanguage(value) {
   document.querySelectorAll(".content-language-select").forEach((select) => {
     select.value = language;
   });
-  for (const binding of bindings) {
-    if (!binding.box.isConnected) bindings.delete(binding);
-    else displayTranslation(binding);
+  for (const box of document.querySelectorAll(".translated-content")) {
+    const binding = bindings.get(box);
+    if (binding) displayTranslation(binding);
   }
 }
 
@@ -141,7 +139,7 @@ export function languageControl() {
   const label = element(
     "label",
     "language-control detail-language",
-    "Sinopsis y reseñas",
+    "Idioma del catálogo",
   );
   const select = element("select", "content-language-select");
   select.setAttribute("aria-label", "Idioma del contenido de esta ficha");
@@ -166,6 +164,7 @@ export function initAssistant(cardRenderer) {
       localStorage.getItem("flix-language") === "es" ? "es" : "original";
   } catch {}
   initInterfaceLanguage(language);
+  $("#retry-titles").addEventListener("click", () => updateInterfaceLanguage(language));
   $("#content-language").value = language;
   $("#content-language").classList.add("content-language-select");
   $("#content-language").addEventListener("change", () =>
@@ -202,7 +201,23 @@ export function initAssistant(cardRenderer) {
             ? "Tu consulta está en cola…"
             : "La IA está leyendo las películas del catálogo y preparando la respuesta…";
       });
-      answer.textContent = result.answer;
+      answer.replaceChildren();
+      const spanish = element("span", "chat-spanish");
+      const english = element("span", "chat-english", result.answerEnglish);
+      const titles = result.movies.map(movie => movie.title).filter(Boolean)
+        .sort((a, b) => b.length - a.length);
+      let remaining = result.answer;
+      while (remaining) {
+        const matches = titles.map(title => ({ title, at: remaining.indexOf(title) }))
+          .filter(match => match.at >= 0).sort((a, b) => a.at - b.at);
+        if (!matches.length) { spanish.append(remaining); break; }
+        const { title, at } = matches[0];
+        const label = element("span", "", title);
+        label.dataset.movieTitle = title;
+        spanish.append(remaining.slice(0, at), label);
+        remaining = remaining.slice(at + title.length);
+      }
+      answer.append(spanish, english);
       if (
         result.commonFacts &&
         (result.commonFacts.directors.length ||

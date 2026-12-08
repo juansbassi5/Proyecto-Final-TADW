@@ -1274,3 +1274,32 @@ body:has(dialog[open]) {
 .catalog-header .language-control {grid-area:language;margin:0;}
 .detail-language {margin:18px 0 8px;max-width:180px;}
 @media(max-width:600px){.catalog-header .language-control{justify-self:end;font-size:11px}.catalog-header .language-control select{font-size:12px;padding:5px 2px}}
+
+html[lang="es"] .chat-english, html[lang="en"] .chat-spanish { display: none; }
+
+.catalog-pagination {
+  flex-wrap: wrap;
+}
+.page-jump {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+.page-jump label {
+  color: var(--muted);
+  font-size: 13px;
+}
+.page-jump input {
+  width: 5em;
+  min-height: 42px;
+  padding: 6px 8px;
+  color: inherit;
+  background: var(--bg);
+  border: 1px solid var(--action-border);
+  border-radius: 6px;
+  text-align: center;
+}
+@media (max-width: 600px) {
+  .catalog-pagination .page-jump { flex-basis: 100%; }
+}

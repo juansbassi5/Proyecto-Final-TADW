@@ -2,20 +2,12 @@
 import { useEffect, useState } from "react";
 import MovieCard from "./MovieCard";
 import { useCatalogSearch, initial } from "./CatalogSearch";
-const names = {
-  Action: "Acción",
-  Adventure: "Aventura",
-  Comedy: "Comedia",
-  Drama: "Drama",
-  Horror: "Terror",
-  "Sci-Fi": "Ciencia ficción",
-  Romance: "Romance",
-  Thriller: "Suspenso",
-};
+import { genreNames } from "../lib/genres";
+const featuredGenres = ["Action", "Adventure", "Comedy", "Drama", "Horror", "Sci-Fi", "Romance", "Thriller"];
 
 export default function Catalog() {
   const { query, setQuery, setDraft } = useCatalogSearch();
-  const [genres, setGenres] = useState(Object.keys(names));
+  const [genres, setGenres] = useState(featuredGenres);
   const [data, setData] = useState(null),
     [error, setError] = useState("");
   const loading = !data && !error;
@@ -62,8 +54,9 @@ export default function Catalog() {
     setDraft(query.search);
     setQuery({ ...query, genre, page: 1 });
   }
-  function turn(step) {
-    setQuery({ ...query, page: query.page + step });
+  function goToPage(page) {
+    if (!data || !Number.isInteger(page) || page < 1 || page > data.pagination.pages || page === query.page) return;
+    setQuery({ ...query, page });
     document.getElementById("catalogo").scrollIntoView({ behavior: "smooth" });
   }
   return (
@@ -89,22 +82,22 @@ export default function Catalog() {
           >
             <option value="">Todos los géneros</option>
             {genres.map((g) => (
-              <option key={g} value={g}>
-                {names[g] || g}
+              <option key={g} value={g} data-genre={g}>
+                {genreNames[g] || g}
               </option>
             ))}
           </select>
         </label>
       </div>
       <div id="generos" className="genre-chips" aria-label="Géneros destacados">
-        {Object.entries({ "": "Todo", ...names }).map(([g, label]) => (
+        {["", ...featuredGenres].map((g) => (
           <button
             key={g}
             className={"chip" + (g === query.genre ? " active" : "")}
             aria-pressed={g === query.genre}
             onClick={() => filterGenre(g)}
           >
-            {label}
+            <span data-genre={g}>{genreNames[g] || "Todo"}</span>
           </button>
         ))}
       </div>
@@ -112,7 +105,7 @@ export default function Catalog() {
         <span id="results-label">
           {query.search
             ? `Resultados para “${query.search}”`
-            : query.genre || "Todas las películas"}
+            : query.genre ? <span data-genre={query.genre}>{query.genre}</span> : "Todas las películas"}
         </span>
         <button
           id="clear"
@@ -144,12 +137,12 @@ export default function Catalog() {
               <MovieCard key={movie._id} movie={movie} />
             ))}
       </div>
-      <div className="pagination">
+      <div className="pagination catalog-pagination">
         <button
           id="previous"
           className="outline"
           disabled={!data || query.page <= 1}
-          onClick={() => turn(-1)}
+          onClick={() => goToPage(query.page - 1)}
         >
           Anterior
         </button>
@@ -166,10 +159,23 @@ export default function Catalog() {
           id="next"
           className="outline"
           disabled={!data || query.page >= data.pagination.pages}
-          onClick={() => turn(1)}
+          onClick={() => goToPage(query.page + 1)}
         >
           Siguiente
         </button>
+        {data?.pagination.pages > 1 && (
+          <form className="page-jump" onSubmit={(event) => {
+            event.preventDefault();
+            goToPage(event.currentTarget.elements.page.valueAsNumber);
+          }}>
+            <label htmlFor="jump-page">Ir a página</label>
+            <input id="jump-page" name="page" type="number" inputMode="numeric"
+              min={1} max={data.pagination.pages} step={1} required
+              defaultValue={query.page} key={query.page}
+              onFocus={(event) => event.target.select()} />
+            <button className="outline" type="submit">Ir</button>
+          </form>
+        )}
       </div>
     </section>
   );

@@ -22,6 +22,10 @@ app.post("/translations", async (req, res) => {
   const job = await jobs.translation(req.body);
   res.status(job.status === "complete" ? 200 : 202).json(publicJob(job));
 });
+app.post("/titles", async (req, res) => {
+  const job = await jobs.titles(req.body?.titles);
+  res.status(job.status === "complete" ? 200 : 202).json(publicJob(job));
+});
 app.post("/chat", async (req, res) => {
   const job = await jobs.chat(req.body);
   res.status(job.status === "complete" ? 200 : 202).json(publicJob(job));

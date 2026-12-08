@@ -2,21 +2,22 @@ name: dcic-flix26
 
 services:
   assistant:
-    build: ./api
+    build:
+      context: ./api
+      additional_contexts:
+        shared: ./shared
     command: ["node", "src/assistant.js"]
     restart: unless-stopped
     environment:
       MONGODB_URI: mongodb://mongo:27017
-      OLLAMA_URL: http://ollama:11434
-      ASSISTANT_MODEL: qwen2.5:3b
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.1-flash-lite}
     depends_on:
       mongo:
         condition: service_healthy
-      ollama:
-        condition: service_healthy
     networks:
       - data
-      - inference
+      - gemini_egress
       - assistance
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://localhost:8001/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
@@ -25,7 +26,10 @@ services:
       retries: 3
 
   ingestion:
-    build: ./api
+    build:
+      context: ./api
+      additional_contexts:
+        shared: ./shared
     command: ["node", "src/consumer.js"]
     restart: unless-stopped
     environment:
@@ -68,42 +72,29 @@ services:
       retries: 3
       start_period: 20s
 
-  ollama:
-    build: ./docker/ollama
-    restart: unless-stopped
-    environment:
-      OLLAMA_NUM_PARALLEL: 4
-      OLLAMA_MAX_LOADED_MODELS: 1
-    volumes:
-      - ollama_data:/root/.ollama
-    networks:
-      - inference
-      - model_download
-    healthcheck:
-      test: ["CMD", "ollama", "list"]
-      interval: 10s
-      timeout: 5s
-      retries: 12
-
   rating-agent:
-    build: ./quality-agent
+    build:
+      context: ./quality-agent
+      additional_contexts:
+        shared: ./shared
     command: ["node", "src/ratings.js"]
     restart: "on-failure:3"
     environment:
       MONGODB_URI: mongodb://mongo:27017
-      OLLAMA_URL: http://ollama:11434
-      OLLAMA_MODEL: qwen2.5:0.5b
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.1-flash-lite}
     depends_on:
       quality-agent:
         condition: service_completed_successfully
-      ollama:
-        condition: service_healthy
     networks:
       - data
-      - inference
+      - gemini_egress
 
   quality-agent:
-    build: ./quality-agent
+    build:
+      context: ./quality-agent
+      additional_contexts:
+        shared: ./shared
     restart: "on-failure:3"
     environment:
       MONGODB_URI: mongodb://mongo:27017
@@ -130,7 +121,10 @@ services:
       retries: 3
 
   api:
-    build: ./api
+    build:
+      context: ./api
+      additional_contexts:
+        shared: ./shared
     restart: unless-stopped
     environment:
       PORT: 3000
@@ -205,7 +199,6 @@ services:
 
 volumes:
   recommendation_models:
-  ollama_data:
   mongo_data:
   mongo_config:
   rabbitmq_data:
@@ -215,9 +208,7 @@ networks:
     internal: true
   recommendations:
     internal: true
-  inference:
-    internal: true
-  model_download:
+  gemini_egress:
     driver: bridge
   data:
     internal: true

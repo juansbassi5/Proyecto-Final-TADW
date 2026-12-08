@@ -1,3 +1,4 @@
+import {defaultModel} from "../../shared/gemini.mjs";
 // Comprobación descriptiva: el texto inferido también aparece con votos válidos en la semilla.
 // Esos votos NO se envían al modelo y no son una evaluación sobre textos nuevos.
 import { MongoClient } from "mongodb";
@@ -14,7 +15,7 @@ try {
   const db = client.db("peliculas-proyectos");
   const cache = await db
     .collection("llm_cache")
-    .find({ model: process.env.OLLAMA_MODEL || "qwen2.5:0.5b" })
+    .find({ model: process.env.GEMINI_MODEL || defaultModel })
     .toArray();
   const predictions = new Map(
     cache.map((item) => [item.textHash, item.rating]),

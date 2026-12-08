@@ -31,6 +31,7 @@ export function assistantRouter() {
   };
   router.get("/status", proxy("/status"));
   router.post("/translations", proxy("/translations"));
+  router.post("/titles", proxy("/titles"));
   router.post("/chat", proxy("/chat"));
   router.get(
     "/jobs/:id",

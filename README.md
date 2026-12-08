@@ -10,7 +10,7 @@ Desde la raíz del repositorio, con Docker y Compose disponibles:
 docker compose up --build
 ```
 
-Abrir el [catálogo](http://localhost:8080). El primer arranque requiere conexión a Internet para descargar imágenes y modelos de Ollama. Compose importa el dataset, declara las colas e inicia los agentes automáticamente. La configuración por defecto funciona sin archivo `.env` ni claves de servicios externos.
+Abrir el [catálogo](http://localhost:8080). Para la entrega, colocar junto al Compose el archivo `.env` adjunto en Moodle. En desarrollo, copiar `.env.example` a `.env` e ingresar la clave de Google AI Studio en `GEMINI_API_KEY`. Se requiere conexión a Internet y cuota de Gemini. Compose importa el dataset, declara las colas e inicia los agentes automáticamente.
 
 Durante la limpieza se puede explorar el catálogo y leer reseñas. Cuando ambas etapas de saneamiento terminan y el recomendador carga sus índices, se habilitan las recomendaciones y el formulario de valoración. Los agentes de limpieza finalizan con código 0. En arranques posteriores, conservar los volúmenes permite reutilizar datos, inferencias e índices.
 
@@ -31,17 +31,17 @@ flowchart LR
     A & I & R & S -->|data| M[(MongoDB)]
     Q[Agente de calidad] -->|data| M
     L[Agente de ratings] -->|data| M
-    L & S -->|inference| O[Ollama]
+    L & S -->|HTTPS| O[Gemini API]
 ```
 
-Next.js genera las páginas del catálogo y de auditoría durante la construcción de la imagen. Nginx sirve la exportación estática y reenvía las consultas `/api/` al gateway. El frontend solo pertenece a `public` y consulta la API mediante Nginx. MongoDB solo pertenece a `data`, una red interna sin puerto publicado. Se verificó que el frontend no puede resolver el nombre de Mongo ni conectarse por su IP. Las redes internas `messaging`, `recommendations`, `assistance` e `inference` limitan cada comunicación a sus participantes. `management` permite acceder al panel de RabbitMQ desde localhost y `model_download` da salida a Ollama para descargar modelos. [Verificación de aislamiento](docs/network-validation.json).
+Next.js genera las páginas del catálogo y de auditoría durante la construcción de la imagen. Nginx sirve la exportación estática y reenvía las consultas `/api/` al gateway. El frontend solo pertenece a `public` y consulta la API mediante Nginx. MongoDB solo pertenece a `data`, una red interna sin puerto publicado. Se verificó que el frontend no puede resolver el nombre de Mongo ni conectarse por su IP. Las redes internas `messaging`, `recommendations`, y `assistance` limitan cada comunicación a sus participantes. `management` permite acceder al panel de RabbitMQ desde localhost y `gemini_egress` permite a rating-agent y assistant consultar Gemini. [Verificación de aislamiento](docs/network-validation.json).
 
 **Recorrido de una valoración.** La API publica voto y comentario juntos en la cola durable `reviews.submit` y devuelve HTTP 202 cuando RabbitMQ confirma la recepción. El consumidor `ingestion` guarda la reseña en MongoDB y publica `review.persisted`. El identificador de la interacción permite reintentar sin duplicar el voto. El recomendador recibe el evento y actualiza únicamente el perfil afectado.
 
 ## 3. Limpieza e inferencia de ratings
 
 1. **Reglas determinísticas.** `quality-agent` normaliza títulos, años, duraciones, géneros, ratings IMDb y fechas. Al deduplicar películas reasigna las reseñas al registro conservado. También depura spam, reseñas huérfanas y votos duplicados por usuario y película. Las identidades ambiguas quedan en revisión.
-2. **Inferencia semántica.** Si una reseña válida tiene texto pero carece de nota, `rating-agent` pide a Ollama (`qwen2.5:0.5b`) un entero de 1 a 5 y una justificación. Valida la respuesta, identifica la nota como estimada y reutiliza la inferencia para textos idénticos. En el dataset de entrega se imputaron **2.129 ratings a partir de 842 textos distintos**.
+2. **Inferencia semántica.** Si una reseña válida tiene texto pero carece de nota, `rating-agent` pide a Gemini un entero de 1 a 5 y una justificación. Valida la respuesta, identifica la nota como estimada y reutiliza la inferencia para textos idénticos. En la validación previa con Ollama se imputaron **2.129 ratings a partir de 842 textos distintos**.
 3. **Persistencia.** Cada corrección guarda su regla, motivo y valores anteriores y nuevos en `quality_audit`. Los agentes registran su finalización en `system_state`. El recomendador consulta esas marcas incluso si arranca después de que terminaron los agentes.
 
 ## 4. Auditoría visual
@@ -59,7 +59,7 @@ Se eligió **filtrado por contenido** porque una película con pocas reseñas pu
 
 ## 6. IA en la interfaz
 
-El servicio `assistant` usa Ollama local con `qwen2.5:3b`. Procesa las solicitudes en segundo plano y guarda los resultados en MongoDB. La primera generación puede tardar minutos en CPU.
+El servicio `assistant` usa Gemini Flash-Lite mediante HTTPS. Procesa las solicitudes en segundo plano y guarda los resultados en MongoDB. La latencia de trabajos nuevos depende de la red y de la cuota. Solo los dos servicios de inferencia reciben la clave.
 
-- **Traducción al español.** El selector «Español (IA)» traduce la sinopsis y las reseñas visibles. Los títulos de la ficha conservan su forma original. Se puede volver al texto fuente en cualquier momento.
+- **Traducción al español.** El selector «Español (IA)» traduce la sinopsis y las reseñas visibles. Los títulos del catálogo se localizan por lotes con Gemini y se guardan en MongoDB para reutilizarlos en las tarjetas, las recomendaciones y la ficha. Después de la limpieza, el asistente también traduce en segundo plano los títulos aún pendientes, de a 32 y empezando por las películas con más votos en IMDb. El buscador acepta el título original y el español disponible, incluso sin tildes. Los resultados se conservan al reiniciar.
 - **Chat cinéfilo.** El asistente recupera películas del catálogo por título, género o período y usa los turnos anteriores como contexto. Para «Recomendame ciencia ficción de los años 90, sin terror», devuelve sugerencias con tarjetas que abren las fichas. Las coincidencias de género y dirección entre títulos se verifican en el catálogo. La interfaz identifica las respuestas generadas, que pueden contener errores.

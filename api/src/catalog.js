@@ -36,6 +36,12 @@ function literalRegex(text) {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
+function titlePattern(search) {
+  const letters = { a: "[aáàäâã]", e: "[eéèëê]", i: "[iíìïî]", o: "[oóòöôõ]", u: "[uúùüû]", n: "[nñ]", c: "[cç]" };
+  const folded = search.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+  return Array.from(folded, char => letters[char] || literalRegex(char)).join("");
+}
+
 function movieId(value) {
   if (!/^[a-fA-F0-9]{24}$/.test(value))
     badRequest("El ID de película no es válido.");
@@ -98,7 +104,11 @@ export function catalogRouter(db) {
     const search = textParameter(req.query.search, "search");
     const genre = textParameter(req.query.genre, "genre", 60);
     const filter = {};
-    if (search) filter.title = { $regex: literalRegex(search), $options: "i" };
+    if (search) {
+      const pattern = { $regex: titlePattern(search), $options: "i" };
+      const originals = await db.collection("spanish_movie_titles").distinct("_id", { label: pattern });
+      filter.$or = [{ title: pattern }, { title: { $in: originals } }];
+    }
     // También permite explorar géneros guardados como "Action, Drama" antes de la limpieza.
     if (genre)
       filter.genres = {

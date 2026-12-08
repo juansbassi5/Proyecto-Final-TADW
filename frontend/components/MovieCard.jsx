@@ -10,14 +10,13 @@ export default function MovieCard({ movie }) {
     <button
       type="button"
       className="movie-card"
-      aria-label={`Ver ${title}`}
       onClick={async () => {
         const { openMovie } = await import("../lib/catalog");
         openMovie(movie._id);
       }}
     >
       <div className="poster">
-        <span className="poster-fallback">{title}</span>
+        <span aria-hidden="true" className="poster-fallback" data-movie-title={movie.title?.trim()}>{title}</span>
         {!failed && /^https?:\/\//i.test(movie.poster) && (
           <img
             src={movie.poster}
@@ -31,9 +30,10 @@ export default function MovieCard({ movie }) {
           <span className="rating">★ {score.toFixed(1)}</span>
         )}
       </div>
-      <h3>{title}</h3>
+      <h3 data-movie-title={movie.title?.trim()}>{title}</h3>
       <p className="movie-meta">
-        {[movie.year, movie.genres?.[0]].filter(Boolean).join(" · ")}
+        {movie.year}{movie.year && movie.genres?.[0] ? " · " : ""}
+        <span data-genre={movie.genres?.[0]}>{movie.genres?.[0]}</span>
       </p>
     </button>
   );

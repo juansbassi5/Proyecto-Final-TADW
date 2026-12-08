@@ -29,6 +29,8 @@ test("caché identifica el texto completo y distingue comentarios diferentes", (
 });
 
 test("fallas HTTP y generaciones truncadas no producen ratings de respaldo", async () => {
+  const previousKey = process.env.GEMINI_API_KEY;
+  process.env.GEMINI_API_KEY = "test-only";
   const original = globalThis.fetch;
   try {
     globalThis.fetch = async () => ({ ok: false, status: 500 });
@@ -37,12 +39,14 @@ test("fallas HTTP y generaciones truncadas no producen ratings de respaldo", asy
     );
     globalThis.fetch = async () => ({
       ok: true,
-      json: async () => ({ done: true, done_reason: "length", response: "{}" }),
+      json: async () => ({ candidates:[{finishReason:"MAX_TOKENS"}] }),
     });
     await assert.rejects(
       predict("http://model", "test", [{ id: 1, text: "Review" }]),
     );
   } finally {
+    if (previousKey === undefined) delete process.env.GEMINI_API_KEY;
+    else process.env.GEMINI_API_KEY = previousKey;
     globalThis.fetch = original;
   }
 });

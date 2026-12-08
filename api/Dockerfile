@@ -5,6 +5,7 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev
 
+COPY --from=shared /gemini.mjs /shared/gemini.mjs
 COPY src ./src
 
 USER node

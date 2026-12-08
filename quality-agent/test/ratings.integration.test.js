@@ -14,15 +14,15 @@ test(
     let calls = 0;
     const server = createServer(async (req, res) => {
       res.setHeader("Content-Type", "application/json");
-      if (req.url === "/api/tags")
+      if (req.url === "/models/test")
         return res.end(
-          JSON.stringify({ models: [{ name: "test", digest: "test-digest" }] }),
+          JSON.stringify({ version:"test-version",supportedGenerationMethods:["generateContent"] }),
         );
       let raw = "";
       for await (const chunk of req) raw += chunk;
-      const text = JSON.parse(JSON.parse(raw).prompt).review;
+      const {reviews} = JSON.parse(JSON.parse(raw).contents[0].parts[0].text);
       calls++;
-      const result = {
+      const result = {results: reviews.map(({id,text}) => ({id,
         rating: text.includes("disaster")
           ? 1
           : text.includes("masterpiece")
@@ -31,8 +31,8 @@ test(
               ? 3
               : 4,
         reason: "Synthetic test response, not a real inference.",
-      };
-      res.end(JSON.stringify({ done: true, response: JSON.stringify(result) }));
+      }))};
+      res.end(JSON.stringify({candidates:[{finishReason:"STOP",content:{parts:[{text:JSON.stringify(result)}]}}]}));
     });
     await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
     const client = new MongoClient(process.env.TEST_MONGODB_URI);
@@ -59,13 +59,13 @@ test(
               ...process.env,
               MONGODB_URI: process.env.TEST_MONGODB_URI,
               MONGODB_DATABASE: db.databaseName,
-              OLLAMA_MODEL: "test",
-              OLLAMA_URL: `http://127.0.0.1:${server.address().port}`,
+              NODE_ENV:"test", GEMINI_API_KEY:"test-only", GEMINI_MODEL: "test",
+              TEST_GEMINI_URL: `http://127.0.0.1:${server.address().port}`,
             },
           },
         );
       await run();
-      assert.equal(calls, 4); // Tres textos de prueba + una inferencia de texto único.
+      assert.equal(calls, 2);
       assert.equal(await db.collection("llm_cache").countDocuments(), 1);
       assert.equal(
         await db
@@ -82,9 +82,9 @@ test(
       const audit = await db.collection("quality_audit").findOne();
       assert.equal(audit.before, null);
       assert.equal(audit.after, 4);
-      assert.equal(audit.llm.digest, "test-digest");
+      assert.equal(audit.llm.digest, "gemini:test:test-version");
       await run();
-      assert.equal(calls, 4);
+      assert.equal(calls, 2);
     } finally {
       await db.dropDatabase();
       await client.close();

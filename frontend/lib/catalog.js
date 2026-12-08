@@ -31,10 +31,16 @@ function element(tag, className, text) {
   return node;
 }
 
+function movieTitle(tag, className, original) {
+  const node = element(tag, className, original || "Sin título");
+  if (original) node.dataset.movieTitle = original;
+  return node;
+}
+
 function poster(movie, lazy = true) {
   const box = element("div", "poster");
   box.append(
-    element("span", "poster-fallback", movie.title?.trim() || "Sin título"),
+    movieTitle("span", "poster-fallback", movie.title?.trim()),
   );
   if (typeof movie.poster === "string" && /^https?:\/\//i.test(movie.poster)) {
     const img = element("img");
@@ -59,25 +65,46 @@ function rating(value) {
     : null;
 }
 
+function genreLabel(genre) {
+  const label = element("span", "", genre);
+  label.dataset.genre = genre;
+  return label;
+}
+
 function renderCard(movie) {
   const button = element("button", "movie-card");
   button.type = "button";
-  button.setAttribute("aria-label", `Ver ${movie.title?.trim() || "película"}`);
+
   const image = poster(movie);
+  image.setAttribute("aria-hidden", "true");
   const score = rating(movie.imdb?.rating);
   if (score) image.append(element("span", "rating", `★ ${score}`));
+  const meta = element("p", "movie-meta", movie.year ?? "");
+  if (movie.genres?.[0]) {
+    if (movie.year) meta.append(" · ");
+    meta.append(genreLabel(movie.genres[0]));
+  }
   button.append(
     image,
-    element("h3", "", movie.title?.trim() || "Sin título"),
-    element(
-      "p",
-      "movie-meta",
-      [movie.year, movie.genres?.[0]].filter(Boolean).join(" · "),
-    ),
+    movieTitle("h3", "", movie.title?.trim()),
+    meta,
   );
   button.addEventListener("click", () => openMovie(movie._id));
-  if (movie.reason)
-    button.append(element("p", "recommendation-reason", movie.reason));
+  if (movie.reason) {
+    const reason = element("p", "recommendation-reason");
+    for (const part of movie.reason.split(/(«[^»]+»)/)) {
+      if (part.startsWith("«") && part.endsWith("»"))
+        reason.append("«", movieTitle("span", "", part.slice(1, -1)), "»");
+      else if (part.startsWith("Géneros en común: ")) {
+        reason.append("Géneros en común: ");
+        part.slice("Géneros en común: ".length).split(", ").forEach((genre, i) => {
+          if (i) reason.append(", ");
+          reason.append(genreLabel(genre));
+        });
+      } else reason.append(part);
+    }
+    button.append(reason);
+  }
   return button;
 }
 
@@ -114,13 +141,13 @@ export async function openMovie(id) {
     const content = element("div", "detail-content");
     const top = element("div", "detail-top");
     const copy = element("div");
-    const title = element("h2", "", movie.title?.trim() || "Sin título");
+    const title = movieTitle("h2", "", movie.title?.trim());
     title.id = "detail-title";
     $("#movie-dialog").setAttribute("aria-labelledby", "detail-title");
     $("#movie-dialog").removeAttribute("aria-label");
     const tags = element("div", "detail-tags");
     for (const genre of movie.genres || [])
-      tags.append(element("span", "", genre));
+      tags.append(genreLabel(genre));
     copy.append(
       element("p", "eyebrow", "UNA HISTORIA POR DESCUBRIR"),
       title,

@@ -23,7 +23,7 @@ export default function Home() {
           Contenido
           <select
             id="content-language"
-            aria-label="Idioma de sinopsis y reseñas"
+            aria-label="Idioma del catálogo"
           >
             <option value="original">Original</option>
             <option value="es">Español (IA)</option>
@@ -39,6 +39,10 @@ export default function Home() {
         </label>
       </header>
 
+      <div id="title-status" role="status" hidden>
+        Algunos títulos siguen en su idioma original.
+        {" "}<button id="retry-titles" type="button" className="text-button">Reintentar traducción</button>
+      </div>
       <CatalogRuntime />
       <main>
         <section className="hero" aria-labelledby="hero-title">

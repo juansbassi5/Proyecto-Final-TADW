@@ -8,8 +8,9 @@ import {
   probe,
 } from "./llm.js";
 
-const base = process.env.OLLAMA_URL || "http://ollama:11434";
-const model = process.env.OLLAMA_MODEL || "qwen2.5:0.5b";
+import {defaultModel, endpoint} from "../../shared/gemini.mjs";
+const base = process.env.NODE_ENV === "test" && process.env.TEST_GEMINI_URL || endpoint;
+const model = process.env.GEMINI_MODEL || defaultModel;
 const client = new MongoClient(
   process.env.MONGODB_URI || "mongodb://mongo:27017",
 );
@@ -142,8 +143,8 @@ try {
     const cache = db.collection("llm_cache");
     let processed = 0;
     const entries = [...groups.entries()];
-    for (let offset = 0; offset < entries.length; offset += 4) {
-      const batch = entries.slice(offset, offset + 4);
+    for (let offset = 0; offset < entries.length; offset += 16) {
+      const batch = entries.slice(offset, offset + 16);
       const results = new Map();
       const missing = [];
       for (let id = 0; id < batch.length; id++) {
@@ -236,7 +237,7 @@ try {
         },
       );
       console.log(
-        `[llm] ${processed}/${pending.length} reseñas completadas (${Math.min(offset + 4, entries.length)}/${entries.length} textos únicos).`,
+        `[llm] ${processed}/${pending.length} reseñas completadas (${Math.min(offset + 16, entries.length)}/${entries.length} textos únicos).`,
       );
     }
     const remaining = await reviews.countDocuments({

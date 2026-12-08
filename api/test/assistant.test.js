@@ -101,12 +101,14 @@ test("chat devuelve solo películas verificadas y no inventa una respuesta si no
   const context = { candidates: [movie], filters: {}, source: "titles" };
   const result = await answerChat("¿De qué trata?", [], context, async () => ({
     respuesta: "Trata sobre sueños.",
+    answerEnglish: "It is about dreams.",
     peliculas: [0],
   }));
   assert.equal(result.movies[0].title, "Inception");
   await assert.rejects(
     answerChat("¿De qué trata?", [], context, async () => ({
       respuesta: "Otra película.",
+      answerEnglish: "Another film.",
       peliculas: [99],
     })),
     /catálogo/,
