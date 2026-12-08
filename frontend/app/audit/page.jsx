@@ -9,6 +9,12 @@ export default function Audit() {
     <>
       <AuditRuntime />
       <header className="header">
+        <label className="language-control">Idioma
+          <select id="audit-language" aria-label="Idioma de la interfaz">
+            <option value="original">English</option>
+            <option value="es">Español</option>
+          </select>
+        </label>
         <a className="brand" href="/" aria-label="Volver al catálogo">
           dcic<span>flix</span>
           <i></i>

@@ -118,12 +118,12 @@
 .metric {
   padding: 19px;
   text-align: left;
-  background: #0e0d14;
-  border: 1px solid var(--line);
+  background: var(--action-soft);
+  border: 1px solid var(--action-border);
   border-radius: 6px;
 }
 .metric:hover {
-  border-color: var(--purple);
+  border-color: var(--blue);
 }
 .metric-title {
   display: block;

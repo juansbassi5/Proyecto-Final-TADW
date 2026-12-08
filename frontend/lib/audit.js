@@ -1,3 +1,11 @@
+import { initInterfaceLanguage, updateInterfaceLanguage } from "./interface-language.js";
+const auditLanguage = document.querySelector("#audit-language");
+try { auditLanguage.value = localStorage.getItem("flix-language") === "es" ? "es" : "original"; } catch {}
+initInterfaceLanguage(auditLanguage.value);
+auditLanguage.addEventListener("change", () => {
+  try { localStorage.setItem("flix-language", auditLanguage.value); } catch {}
+  updateInterfaceLanguage(auditLanguage.value);
+});
 const $ = (selector) => document.querySelector(selector);
 const names = {
   movie_date: "Fechas de películas",

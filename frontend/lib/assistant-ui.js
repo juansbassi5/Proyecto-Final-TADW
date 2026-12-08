@@ -1,3 +1,4 @@
+import { initInterfaceLanguage, updateInterfaceLanguage } from "./interface-language.js";
 let language = "original";
 let renderCard;
 const bindings = new Set();
@@ -123,6 +124,7 @@ async function aiStatus() {
 
 function changeLanguage(value) {
   language = value;
+  updateInterfaceLanguage(value);
   try {
     localStorage.setItem("flix-language", language);
   } catch {}
@@ -163,6 +165,7 @@ export function initAssistant(cardRenderer) {
     language =
       localStorage.getItem("flix-language") === "es" ? "es" : "original";
   } catch {}
+  initInterfaceLanguage(language);
   $("#content-language").value = language;
   $("#content-language").classList.add("content-language-select");
   $("#content-language").addEventListener("change", () =>
