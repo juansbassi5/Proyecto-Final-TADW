@@ -9,12 +9,31 @@ from uuid import uuid4
 from bson import ObjectId
 from pymongo import MongoClient
 
-from src.service import RecommendationService, cleanup_signal
+from src.service import RecommendationService, cleanup_failure, cleanup_signal
 from tests.test_model import catalog
 
 
 @unittest.skipUnless(os.getenv("TEST_MONGODB_URI"), "Requiere MongoDB de integración")
 class LifecycleTests(unittest.TestCase):
+    def test_failed_cleanup_is_reported_instead_of_cleaning(self):
+        client = MongoClient(os.environ["TEST_MONGODB_URI"])
+        db = client["flix_test_recs_" + uuid4().hex]
+        try:
+            db.system_state.insert_many([
+                {"_id": "deterministic_cleanup", "status": "complete", "version": 1},
+                {"_id": "semantic_cleanup", "status": "failed", "error": "Falta GEMINI_API_KEY en el archivo .env."},
+            ])
+            self.assertEqual(cleanup_signal(db), (None, "failed"))
+            self.assertEqual(cleanup_failure(db), {"failedStage": "semantic_cleanup",
+                                                   "error": "Falta GEMINI_API_KEY en el archivo .env."})
+            # Al reintentar, el agente vuelve a "running" y el estado deja de ser un error.
+            db.system_state.update_one({"_id": "semantic_cleanup"}, {"$set": {"status": "running"}})
+            self.assertEqual(cleanup_signal(db), (None, "cleaning"))
+            self.assertEqual(cleanup_failure(db), {})
+        finally:
+            client.drop_database(db.name)
+            client.close()
+
     def test_cold_warm_and_incremental_profile(self):
         uri = os.environ["TEST_MONGODB_URI"]
         database = "flix_test_recs_" + uuid4().hex

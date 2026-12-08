@@ -24,15 +24,28 @@ def valid_user(value):
     return bool(match and 1 <= int(match[1]) <= 2000)
 
 
+CLEANUP_STAGES = ("deterministic_cleanup", "semantic_cleanup")
+
+
 def cleanup_signal(db):
-    states = {s["_id"]: s for s in db.system_state.find({"_id": {"$in": ["deterministic_cleanup", "semantic_cleanup"]}})}
-    if any(states.get(k, {}).get("status") != "complete" for k in ("deterministic_cleanup", "semantic_cleanup")):
-        return None, "cleaning"
+    states = {s["_id"]: s for s in db.system_state.find({"_id": {"$in": list(CLEANUP_STAGES)}})}
+    if any(states.get(k, {}).get("status") != "complete" for k in CLEANUP_STAGES):
+        # Una etapa fallida no debe mostrarse como limpieza en curso: el frontend informa el error.
+        failed = any(states.get(k, {}).get("status") == "failed" for k in CLEANUP_STAGES)
+        return None, "failed" if failed else "cleaning"
     # Las marcas persistidas permiten arrancar aunque la limpieza ya haya terminado.
     payload = [{k: s.get(k) for k in ("_id", "version", "promptVersion", "completedAt", "digest")}
                for s in sorted(states.values(), key=lambda s: s["_id"])]
     signature = hashlib.sha256(json.dumps([MODEL_VERSION, payload], sort_keys=True, default=str).encode()).hexdigest()
     return signature, "indexing"
+
+
+def cleanup_failure(db):
+    """Etapa de limpieza fallida y su error resumido, o un diccionario vacío."""
+    state = db.system_state.find_one({"_id": {"$in": list(CLEANUP_STAGES)}, "status": "failed"}, {"error": 1})
+    if not state:
+        return {}
+    return {"failedStage": state["_id"], "error": str(state.get("error") or "Error sin detalle.")[:300]}
 
 
 def save_model(path, model):
@@ -88,15 +101,19 @@ class RecommendationService:
 
     def update_status(self, phase, **extra):
         self.status = {"ready": phase == "ready", "phase": phase, "version": MODEL_VERSION, **extra}
-        self.db.system_state.update_one({"_id": "recommendations"}, {"$set": {
-            **self.status, "updatedAt": datetime.now(timezone.utc)}}, upsert=True)
+        update = {"$set": {**self.status, "updatedAt": datetime.now(timezone.utc)}}
+        # Al recuperarse, el estado persistido no debe conservar el error de una falla anterior.
+        stale = {k: "" for k in ("failedStage", "error") if k not in extra}
+        if stale:
+            update["$unset"] = stale
+        self.db.system_state.update_one({"_id": "recommendations"}, update, upsert=True)
 
     def prepare(self):
         while not self.stop.is_set():
             try:
                 signature, phase = cleanup_signal(self.db)
                 if not signature:
-                    self.update_status(phase)
+                    self.update_status(phase, **(cleanup_failure(self.db) if phase == "failed" else {}))
                     self.stop.wait(3)
                     continue
                 started = time.monotonic()

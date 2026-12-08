@@ -8,13 +8,75 @@ import {
   chatCandidates,
   mentionedMovies,
   answerChat,
+  catalogAnswer,
 } from "../src/assistant-catalog.js";
 import {
   AssistantJobs,
   publicJob,
+  titleBatchLimit,
   validateTranslation,
   validateChat,
 } from "../src/assistant-jobs.js";
+
+test("un alias en español que coincide con una palabra común no anula los filtros", async () => {
+  const id = new ObjectId();
+  const action = { _id: new ObjectId(), title: "Die Hard", genres: ["Action"] };
+  const withId = [];
+  const cursor = (rows) => ({ sort() { return this; }, limit() { return this; }, async toArray() { return rows; } });
+  const db = { collection: () => ({ find(query) { withId.push("_id" in query); return cursor(query._id ? [] : [action]); } }) };
+  const context = await chatCandidates(db,
+    "Quiero algo para ver con amigos un viernes a la noche, divertido y con acción", [],
+    [{ _id: id, title: "Viernes", alias: true }]);
+  assert.deepEqual(withId, [true, false]);
+  assert.equal(context.source, "filters");
+  assert.equal(context.candidates[0].title, "Die Hard");
+  // Un título original sigue acotando la consulta aunque no cumpla los filtros.
+  withId.length = 0;
+  const original = await chatCandidates(db, "¿Es Viernes de acción?", [], [{ _id: id, title: "Viernes" }]);
+  assert.deepEqual(withId, [true]);
+  assert.equal(original.source, "titles");
+});
+
+test("pedidos por filtros sin cantidad muestran tres películas", () => {
+  const movies = [1, 2, 3, 4].map((i) => ({ _id: new ObjectId(), title: "M" + i, year: 1990 + i }));
+  const base = { candidates: movies, requestedCount: null, filters: { genres: ["Sci-Fi"] }, source: "filters" };
+  assert.equal(catalogAnswer("Ciencia ficción de los 90", base).movies.length, 3);
+  assert.equal(catalogAnswer("Con giro", { ...base, filters: { ...base.filters, twist: true } }).movies.length, 1);
+  assert.equal(catalogAnswer("Dos de ciencia ficción", { ...base, requestedCount: 2 }).movies.length, 2);
+});
+
+test("la variable del relleno de títulos acepta enteros no negativos", () => {
+  assert.equal(titleBatchLimit(undefined), 60);
+  assert.equal(titleBatchLimit(""), 60);
+  assert.equal(titleBatchLimit("0"), 0);
+  assert.equal(titleBatchLimit(" 12 "), 12);
+  assert.equal(titleBatchLimit("-3"), 60);
+  assert.equal(titleBatchLimit("abc"), 60);
+});
+
+test(
+  "el relleno de títulos respeta el tope diario",
+  { skip: !process.env.TEST_MONGODB_URI },
+  async () => {
+    const client = new MongoClient(process.env.TEST_MONGODB_URI);
+    await client.connect();
+    const db = client.db("flix_test_titles_" + randomUUID().replaceAll("-", ""));
+    try {
+      const worker = new AssistantJobs(db, { titleBatchesPerDay: 2 });
+      assert.deepEqual(
+        [await worker.reserveTitleBatch(), await worker.reserveTitleBatch(), await worker.reserveTitleBatch()],
+        [true, true, false],
+      );
+      // Un día distinto reinicia el contador.
+      await db.collection("system_state").updateOne({ _id: "title_backfill" }, { $set: { day: "2000-01-01" } });
+      assert.equal(await worker.reserveTitleBatch(), true);
+      assert.equal(await new AssistantJobs(db, { titleBatchesPerDay: 0 }).reserveTitleBatch(), false);
+    } finally {
+      await db.dropDatabase();
+      await client.close();
+    }
+  },
+);
 
 test("reconoce pedidos de tres películas de carreras y consulta las sinopsis", async () => {
   let filter;
@@ -209,8 +271,9 @@ test(
       let calls = 0;
       worker = new AssistantJobs(db, {
         prepare: async () => "digest-test",
-        infer: async () => {
-          calls++;
+        infer: async (system) => {
+          // Solo cuentan las traducciones: el relleno de títulos corre en segundo plano y no forma parte de la caché probada.
+          if (system.startsWith("Sos un traductor")) calls++;
           return { translation: "Una gran película." };
         },
       });

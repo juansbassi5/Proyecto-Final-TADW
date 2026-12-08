@@ -486,6 +486,7 @@ async function loadPreparation() {
       }
     } else {
       const labels = {
+        failed: "La preparación del catálogo falló",
         cleaning: "Estamos preparando los datos del catálogo",
         indexing: "Estamos buscando películas similares",
         profiles: "Estamos preparando las recomendaciones personales",
@@ -494,11 +495,15 @@ async function loadPreparation() {
         unavailable: "Las recomendaciones no están disponibles temporalmente",
       };
       const message = labels[data.phase] || "Estamos iniciando el recomendador";
+      const failed = data.phase === "failed";
       $("#preparation-title").textContent = message;
-      $("#preparation-message").textContent =
-        "Mientras tanto, podés explorar el catálogo y leer las reseñas. Las recomendaciones se habilitarán automáticamente.";
-      $("#preparation-label").textContent =
-        typeof data.progress === "number" ? `${data.progress}%` : "PREPARANDO";
+      // Un agente detenido no debe verse como una espera indefinida: se muestra su error.
+      $("#preparation-message").textContent = failed
+        ? `${data.error || "Error sin detalle."} Si no se recupera sola, revisá la clave o la cuota de Gemini y volvé a ejecutar docker compose up.`
+        : "Mientras tanto, podés explorar el catálogo y leer las reseñas. Las recomendaciones se habilitarán automáticamente.";
+      $("#preparation-label").textContent = failed
+        ? "ERROR"
+        : typeof data.progress === "number" ? `${data.progress}%` : "PREPARANDO";
       $("#recommendations-message").textContent = `${message}…`;
       loadRecommendations();
       if (wasReady && $("#movie-dialog").open)

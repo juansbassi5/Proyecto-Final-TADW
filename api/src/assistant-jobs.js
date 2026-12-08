@@ -67,8 +67,14 @@ export function validateChat(body) {
   return { question: body.question.trim(), history };
 }
 
+// Lotes diarios de 32 títulos que el asistente traduce en segundo plano; 0 desactiva el relleno.
+export function titleBatchLimit(value = process.env.TITLE_BACKFILL_DAILY_BATCHES) {
+  const text = String(value ?? "").trim();
+  return /^\d+$/.test(text) ? Number(text) : 60;
+}
+
 export class AssistantJobs {
-  constructor(db, { prepare = prepareAssistantModel, infer = generate } = {}) {
+  constructor(db, { prepare = prepareAssistantModel, infer = generate, titleBatchesPerDay = titleBatchLimit() } = {}) {
     this.db = db;
     this.jobs = db.collection("assistant_jobs");
     this.prepare = prepare;
@@ -78,6 +84,22 @@ export class AssistantJobs {
     this.titleBackfill = null;
     this.titleQueue = [];
     this.nextTitleBatch = 0;
+    this.titleBatchesPerDay = titleBatchesPerDay;
+  }
+
+  // Cada lote es una llamada a Gemini: el tope diario (UTC) reserva cuota para traducciones y chat.
+  async reserveTitleBatch() {
+    if (this.titleBatchesPerDay <= 0) return false;
+    const day = new Date().toISOString().slice(0, 10);
+    const usage = await this.db.collection("system_state").findOneAndUpdate(
+      { _id: "title_backfill" },
+      [{ $set: {
+        batches: { $cond: [{ $eq: ["$day", day] }, { $add: [{ $ifNull: ["$batches", 0] }, 1] }, 1] },
+        day,
+      } }],
+      { upsert: true, returnDocument: "after" },
+    );
+    return usage.batches <= this.titleBatchesPerDay;
   }
 
   async enqueue(kind, payload, result) {
@@ -228,6 +250,13 @@ export class AssistantJobs {
         return;
       }
     }
+    if (!(await this.reserveTitleBatch())) {
+      const tomorrow = new Date();
+      tomorrow.setUTCHours(24, 0, 0, 0);
+      this.nextTitleBatch = tomorrow.getTime();
+      console.log(`[assistant] Relleno de títulos en pausa hasta ${tomorrow.toISOString()} (tope diario: ${this.titleBatchesPerDay} lotes).`);
+      return;
+    }
     const titles = this.titleQueue.splice(0, 32);
     try {
       await this.localizedTitles(titles);
@@ -246,7 +275,7 @@ export class AssistantJobs {
     ]);
     const labels = new Map(aliases.map(row => [row._id, row.label]));
     const localized = titles.filter(m => labels.has(m.title) && labels.get(m.title) !== m.title)
-      .map(m => ({ _id: m._id, title: labels.get(m.title) }));
+      .map(m => ({ _id: m._id, title: labels.get(m.title), alias: true }));
     this.chatIndex = titles.concat(localized);
     this.chatDirectors = [...new Set(titles.flatMap(m => m.directors || []))]
       .filter(name => typeof name === "string" && name.trim())
@@ -268,7 +297,8 @@ export class AssistantJobs {
 
   async chat(body) {
     const { question, history } = validateChat(body);
-    const payload = { question, history, chatVersion: 4 };
+    // Cambiar la versión invalida respuestas guardadas cuando cambia la lógica del catálogo.
+    const payload = { question, history, chatVersion: 5 };
     if (!this.state.ready) {
       const completed = await this.db.collection("system_state").countDocuments({
         _id: { $in: ["deterministic_cleanup", "semantic_cleanup"] }, status: "complete",

@@ -1,5 +1,7 @@
 import { translate } from "./assistant-model.js";
 
+const DEFAULT_RECOMMENDATIONS = 3;
+
 const normalize = (text) =>
   text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 const genres = [
@@ -161,9 +163,17 @@ export async function chatCandidates(db, question, history, titles, directorName
     const ids = titles.filter(movie => lastContext.includes(String(movie._id))).map(movie => movie._id);
     filter._id = another ? { $nin: ids } : { $in: ids };
   }
-  let candidates = clarify ? [] : await db.collection("movies").find(filter, { projection })
+  const search = () => db.collection("movies").find(filter, { projection })
     .sort({ "imdb.votes": -1, "imdb.rating": -1, _id: 1 })
     .limit(twist || racing ? 30 : projectionLimit).toArray();
+  let candidates = clarify ? [] : await search();
+  // Un título localizado que coincide con una palabra común («viernes» → «Viernes») no debe anular los filtros pedidos.
+  const spuriousAlias = !clarify && !candidates.length && hasFilters && !quoted &&
+    mentioned.length > 0 && mentioned.every((movie) => movie.alias);
+  if (spuriousAlias) {
+    delete filter._id;
+    candidates = await search();
+  }
   if (racing) {
     const raceFocus = movie => Number(movie.genres?.includes("Sport") || /street racing world|compete in .*race|cross.country race/i.test(movie.plot || ""));
     candidates.sort((a, b) => raceFocus(b) - raceFocus(a));
@@ -182,7 +192,7 @@ export async function chatCandidates(db, question, history, titles, directorName
       excludedGenres,
       year: filter.year || null,
     },
-    source: specific.length
+    source: specific.length && !spuriousAlias
       ? "titles"
       : hasFilters
         ? "filters"
@@ -235,7 +245,9 @@ export function catalogAnswer(question, context) {
       filters: context.filters,
     };
   if (context.source === "filters" || (context.asksForFacts && !/de que trata|what is it about/.test(normalize(question)))) {
-    const movies = context.candidates.slice(0, Math.min(10, context.requestedCount || 1));
+    // Un pedido por filtros sin cantidad muestra varias opciones; los datos de una ficha o un giro se refieren a una.
+    const fallbackCount = context.source === "filters" && !context.filters.twist ? DEFAULT_RECOMMENDATIONS : 1;
+    const movies = context.candidates.slice(0, Math.min(10, context.requestedCount || fallbackCount));
     const facts = movies.map(m => [m.title, m.year, m.runtime && m.runtime + " min", m.directors?.join(", ")].filter(Boolean).join(" · ")).join("\n");
     const presentGenres = context.filters.genres || [];
     let answer = facts, answerEnglish = facts;

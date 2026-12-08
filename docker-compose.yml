@@ -12,6 +12,7 @@ services:
       MONGODB_URI: mongodb://mongo:27017
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       GEMINI_MODEL: ${GEMINI_MODEL:-gemini-flash-lite-latest}
+      TITLE_BACKFILL_DAILY_BATCHES: ${TITLE_BACKFILL_DAILY_BATCHES:-60}
     depends_on:
       mongo:
         condition: service_healthy
