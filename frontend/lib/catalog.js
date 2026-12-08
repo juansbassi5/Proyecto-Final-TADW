@@ -5,8 +5,6 @@ import {
 } from "./assistant-ui.js";
 
 const $ = (selector) => document.querySelector(selector);
-const state = { page: 1, search: "", genre: "", pages: 0 };
-let catalogRequest;
 let detailRequest;
 let activeMovie;
 let reviewPage = 1;
@@ -83,108 +81,6 @@ function renderCard(movie) {
   return button;
 }
 
-function updateFilters() {
-  $("#busqueda").value = state.search;
-  $("#genre").value = state.genre;
-  document.querySelectorAll(".chip").forEach((button) => {
-    const selected = button.dataset.genre === state.genre;
-    button.classList.toggle("active", selected);
-    button.setAttribute("aria-pressed", String(selected));
-  });
-  $("#clear").hidden = !state.search && !state.genre;
-}
-
-async function loadCatalog() {
-  catalogRequest?.abort();
-  const controller = new AbortController();
-  catalogRequest = controller;
-  updateFilters();
-  $("#movies").setAttribute("aria-busy", "true");
-  $("#catalog-message").textContent = "";
-  $("#previous").disabled = true;
-  $("#next").disabled = true;
-  $("#page-label").textContent = "Cargando…";
-  $("#movies").replaceChildren(
-    ...Array.from({ length: 12 }, () => {
-      const card = element("div", "skeleton");
-      card.setAttribute("aria-hidden", "true");
-      card.append(element("div", "poster"), element("div", "skeleton-line"));
-      return card;
-    }),
-  );
-  try {
-    const params = new URLSearchParams({ page: state.page, limit: 24 });
-    if (state.search) params.set("search", state.search);
-    if (state.genre) params.set("genre", state.genre);
-    const data = await api(`/movies?${params}`, controller.signal);
-    state.pages = data.pagination.pages;
-    $("#movies").replaceChildren(...data.items.map(renderCard));
-    $("#total").textContent =
-      `${data.pagination.total.toLocaleString("es-AR")} películas`;
-    $("#results-label").textContent = state.search
-      ? `Resultados para “${state.search}”`
-      : state.genre || "Todas las películas";
-    $("#page-label").textContent = state.pages
-      ? `Página ${state.page} de ${state.pages}`
-      : "Sin resultados";
-    $("#previous").disabled = state.page <= 1;
-    $("#next").disabled = state.page >= state.pages;
-    if (!data.items.length)
-      $("#catalog-message").textContent =
-        "No encontramos películas. Probá otro título o cambiá el género.";
-  } catch (error) {
-    if (error.name === "AbortError") return;
-    $("#movies").replaceChildren();
-    $("#catalog-message").textContent =
-      `${error.message} Podés volver a intentarlo con Buscar.`;
-    $("#page-label").textContent = "";
-  } finally {
-    if (catalogRequest === controller)
-      $("#movies").setAttribute("aria-busy", "false");
-  }
-}
-
-async function loadGenres() {
-  const names = {
-    Action: "Acción",
-    Adventure: "Aventura",
-    Comedy: "Comedia",
-    Drama: "Drama",
-    Horror: "Terror",
-    "Sci-Fi": "Ciencia ficción",
-    Romance: "Romance",
-    Thriller: "Suspenso",
-  };
-  const options = [["", "Todo"], ...Object.entries(names)];
-  for (const [value, name] of options) {
-    const button = element("button", "chip", name);
-    button.type = "button";
-    button.dataset.genre = value;
-    button.addEventListener("click", () => {
-      state.genre = value;
-      state.page = 1;
-      loadCatalog();
-    });
-    $("#generos").append(button);
-  }
-  updateFilters();
-  try {
-    const data = await api("/genres");
-    for (const genre of data.items) {
-      const option = element("option", "", names[genre] || genre);
-      option.value = genre;
-      $("#genre").append(option);
-    }
-  } catch {
-    for (const [value, name] of Object.entries(names)) {
-      const option = element("option", "", name);
-      option.value = value;
-      $("#genre").append(option);
-    }
-  }
-  $("#genre").value = state.genre;
-}
-
 async function loadWall() {
   const results = await Promise.allSettled(
     ["matrix", "interstellar", "inception", "blade runner"].map((search) =>
@@ -201,7 +97,7 @@ async function loadWall() {
   }
 }
 
-async function openMovie(id) {
+export async function openMovie(id) {
   detailRequest?.abort();
   detailRequest = new AbortController();
   const signal = detailRequest.signal;
@@ -377,32 +273,6 @@ async function loadReviews(signal) {
   }
 }
 
-$("#filters").addEventListener("submit", (event) => {
-  event.preventDefault();
-  state.search = $("#busqueda").value.trim();
-  state.genre = $("#genre").value;
-  state.page = 1;
-  loadCatalog();
-});
-$("#genre").addEventListener("change", () => {
-  state.genre = $("#genre").value;
-  state.page = 1;
-  loadCatalog();
-});
-$("#clear").addEventListener("click", () => {
-  Object.assign(state, { search: "", genre: "", page: 1 });
-  loadCatalog();
-});
-for (const [id, direction] of [
-  ["previous", -1],
-  ["next", 1],
-]) {
-  $(`#${id}`).addEventListener("click", () => {
-    state.page += direction;
-    loadCatalog();
-    $("#catalogo").scrollIntoView({ behavior: "smooth" });
-  });
-}
 $("#close-dialog").addEventListener("click", () => $("#movie-dialog").close());
 $("#movie-dialog").addEventListener("close", () => {
   detailRequest?.abort();
@@ -563,8 +433,6 @@ setInterval(() => {
   if (!document.hidden) loadPreparation();
 }, 5000);
 initAssistant(renderCard);
-loadGenres();
-loadCatalog();
 loadWall();
 
 async function renderReviewForm() {

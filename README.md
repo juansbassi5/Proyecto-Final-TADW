@@ -20,7 +20,7 @@ Las etiquetas de las conexiones indican la red de Compose por la que viaja cada 
 
 ```mermaid
 flowchart LR
-    Web[Navegador] -->|localhost:8080| F[Frontend Nginx]
+    Web[Navegador] -->|localhost:8080| F[Frontend Next.js / Nginx]
     F -->|public| A[API Express]
     A -->|recommendations| R[Recomendador]
     A -->|assistance| S[Asistente]
@@ -34,7 +34,7 @@ flowchart LR
     L & S -->|inference| O[Ollama]
 ```
 
-El frontend solo pertenece a `public` y consulta la API mediante Nginx. MongoDB solo pertenece a `data`, una red interna sin puerto publicado. Se verificó que el frontend no puede resolver el nombre de Mongo ni conectarse por su IP. Las redes internas `messaging`, `recommendations`, `assistance` e `inference` limitan cada comunicación a sus participantes. `management` permite acceder al panel de RabbitMQ desde localhost y `model_download` da salida a Ollama para descargar modelos. [Verificación de aislamiento](docs/network-validation.json).
+Next.js genera las páginas del catálogo y de auditoría durante la construcción de la imagen. Nginx sirve la exportación estática y reenvía las consultas `/api/` al gateway. El frontend solo pertenece a `public` y consulta la API mediante Nginx. MongoDB solo pertenece a `data`, una red interna sin puerto publicado. Se verificó que el frontend no puede resolver el nombre de Mongo ni conectarse por su IP. Las redes internas `messaging`, `recommendations`, `assistance` e `inference` limitan cada comunicación a sus participantes. `management` permite acceder al panel de RabbitMQ desde localhost y `model_download` da salida a Ollama para descargar modelos. [Verificación de aislamiento](docs/network-validation.json).
 
 **Recorrido de una valoración.** La API publica voto y comentario juntos en la cola durable `reviews.submit` y devuelve HTTP 202 cuando RabbitMQ confirma la recepción. El consumidor `ingestion` guarda la reseña en MongoDB y publica `review.persisted`. El identificador de la interacción permite reintentar sin duplicar el voto. El recomendador recibe el evento y actualiza únicamente el perfil afectado.
 

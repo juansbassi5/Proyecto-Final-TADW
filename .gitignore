@@ -9,3 +9,5 @@ dist/
 coverage/
 *.log
 backups/
+.next/
+out/
