@@ -41,7 +41,7 @@ Next.js genera las páginas del catálogo y de auditoría durante la construcci�
 ## 3. Limpieza e inferencia de ratings
 
 1. **Reglas determinísticas.** `quality-agent` normaliza títulos, años, duraciones, géneros, ratings IMDb y fechas. Al deduplicar películas reasigna las reseñas al registro conservado. También depura spam, reseñas huérfanas y votos duplicados por usuario y película. Las identidades ambiguas quedan en revisión.
-2. **Inferencia semántica.** Si una reseña válida tiene texto pero carece de nota, `rating-agent` pide a Gemini un entero de 1 a 5 y una justificación. Valida la respuesta, identifica la nota como estimada y reutiliza la inferencia para textos idénticos.
+2. **Inferencia semántica.** Si una reseña válida tiene texto pero carece de nota, `rating-agent` pide a Gemini un entero de 1 a 5 y una justificación. Valida la respuesta, identifica la nota como estimada y reutiliza la inferencia para textos idénticos. El modelo predeterminado es `gemini-flash-lite-latest` y puede configurarse con `GEMINI_MODEL`. En una prueba de arranque en frío con Gemini real se completaron 2.129 calificaciones auditadas, sin pendientes, y el recomendador alcanzó `ready: true`. La prueba incluyó un cambio de modelo y la reanudación desde lotes guardados.
 3. **Persistencia.** Cada corrección guarda su regla, motivo y valores anteriores y nuevos en `quality_audit`. Los agentes registran su finalización en `system_state`. El recomendador consulta esas marcas incluso si arranca después de que terminaron los agentes.
 
 ## 4. Auditoría visual
