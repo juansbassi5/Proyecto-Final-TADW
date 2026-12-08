@@ -17,6 +17,7 @@ export default function Home() {
             Explorar
           </a>
           <a href="#generos">Géneros</a>
+          <a href="#resenas-enviadas">Reseñas enviadas</a>
         </nav>
         <CatalogSearch />
         <label className="language-control">
@@ -130,6 +131,20 @@ export default function Home() {
           </section>
 
           <Catalog />
+          <section id="resenas-enviadas" aria-labelledby="sent-reviews-title">
+            <div className="section-top">
+              <h2 id="sent-reviews-title">Reseñas enviadas</h2>
+              <span id="sent-profile" className="catalog-count"></span>
+            </div>
+            <p id="sent-status" role="status"></p>
+            <div id="sent-list"></div>
+            <div id="sent-pages" className="pagination" hidden>
+              <button id="sent-prev" className="outline">Anterior</button>
+              <span id="sent-page"></span>
+              <button id="sent-next" className="outline">Siguiente</button>
+            </div>
+            <button id="sent-retry" className="outline" hidden>Reintentar</button>
+          </section>
         </div>
       </main>
       <button

@@ -334,9 +334,69 @@ $("#user").addEventListener("change", () => {
     /* Preferencia solo de esta sesión. */
   }
   loadRecommendations();
+  loadSentReviews();
   if ($("#movie-dialog").open) renderReviewForm();
 });
 if (!$("#user").value) $("#user").value = "usr_0001";
+
+function markCatalogSection() {
+  const links = document.querySelectorAll(".catalog-header nav a");
+  const active = Array.from(links).find(link => link.hash === location.hash) || links[0];
+  for (const link of links) {
+    link.classList.toggle("nav-active", link === active);
+    if (link === active) link.setAttribute("aria-current", "location");
+    else link.removeAttribute("aria-current");
+  }
+}
+window.addEventListener("hashchange", markCatalogSection);
+markCatalogSection();
+
+let sentRequest;
+let sentPage = 1;
+
+async function loadSentReviews(page = 1) {
+  sentRequest?.abort();
+  const controller = new AbortController();
+  sentRequest = controller;
+  const user = $("#user").value;
+  $("#sent-profile").textContent = user;
+  $("#sent-list").replaceChildren();
+  $("#sent-pages").hidden = true;
+  $("#sent-retry").hidden = true;
+  $("#sent-status").textContent = "Cargando…";
+  try {
+    const data = await api(`/users/${user}/sent-reviews?page=${page}&limit=10`, controller.signal);
+    if (controller.signal.aborted) return;
+    sentPage = page;
+    $("#sent-status").textContent = data.items.length ? "" : "Todavía no enviaste reseñas con este perfil.";
+    for (const review of data.items) {
+      const row = element("article", "sent-review");
+      const title = review.title ? movieTitle("button", "text-button", review.title) : element("strong", "", "Película no disponible");
+      if (review.title) title.addEventListener("click", () => openMovie(review.movieId));
+      const date = element("time", "", new Date(review.date).toLocaleString("es-AR", { dateStyle: "short", timeStyle: "short" }));
+      date.dateTime = review.date;
+      const meta = element("div", "sent-meta");
+      meta.append(element("span", "", `★ ${review.rating}/5`), date);
+      const comment = element("p", "sent-comment", review.comment);
+      row.append(title, meta, comment);
+      $("#sent-list").append(row);
+    }
+    $("#sent-pages").hidden = data.pagination.pages <= 1;
+    $("#sent-page").textContent = `Página ${page} de ${data.pagination.pages}`;
+    $("#sent-prev").disabled = page <= 1;
+    $("#sent-next").disabled = page >= data.pagination.pages;
+  } catch {
+    if (controller.signal.aborted) return;
+    sentPage = page;
+    $("#sent-status").textContent = "No se pudieron cargar tus reseñas.";
+    $("#sent-retry").hidden = false;
+  }
+}
+$("#sent-prev").addEventListener("click", () => loadSentReviews(sentPage - 1));
+$("#sent-next").addEventListener("click", () => loadSentReviews(sentPage + 1));
+$("#sent-retry").addEventListener("click", () => loadSentReviews(sentPage));
+$('a[href="#resenas-enviadas"]').addEventListener("click", () => loadSentReviews());
+loadSentReviews();
 
 async function loadRecommendations() {
   recommendationRequest?.abort();
@@ -520,14 +580,21 @@ async function renderReviewForm() {
   fields.append(legend, scoreLabel, commentLabel, submit);
   form.append(fields, message);
   section.append(form);
+  let savedReview;
+  function unchanged() {
+    return savedReview?.rating === Number(select.value) && savedReview.comment === textarea.value.trim();
+  }
   let edited = false;
   form.addEventListener("input", () => {
     edited = true;
+    submit.disabled = unchanged();
   });
   let submission = submissions.get(key);
   if (submission) {
     select.value = String(submission.rating);
     textarea.value = submission.comment;
+    if (submission.persisted) savedReview = submission;
+    submit.disabled = unchanged();
     fields.disabled = submission.busy || !recommendationsReady;
     message.textContent = submission.message;
   } else {
@@ -537,6 +604,7 @@ async function renderReviewForm() {
           `/movies/${movieId}/my-review?userId=${userId}`,
           signal,
         );
+        if (data.review?.rating_status === "user_submitted") savedReview = data.review;
         if (data.review && !edited) {
           select.value = String(data.review.rating || "");
           textarea.value = data.review.comment || "";
@@ -544,6 +612,7 @@ async function renderReviewForm() {
             message.textContent =
               "Tu nota anterior fue estimada por IA. Podés reemplazarla por tu valoración.";
         }
+        submit.disabled = unchanged();
       } catch (error) {
         if (error.name !== "AbortError")
           message.textContent =
@@ -553,7 +622,7 @@ async function renderReviewForm() {
   }
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
-    if (!recommendationsReady || submissions.get(key)?.busy) return;
+    if (!recommendationsReady || submissions.get(key)?.busy || unchanged()) return;
     const rating = Number(select.value),
       comment = textarea.value.trim();
     const previous = submissions.get(key);
@@ -598,6 +667,8 @@ async function renderReviewForm() {
           throw new Error("La valoración fue rechazada. Revisá los datos.");
         if (receipt.status === "persisted") {
           submission.persisted = true;
+          savedReview = submission;
+          submit.disabled = unchanged();
           submission.message =
             "Tu valoración y reseña ya están guardadas. Estamos actualizando tus recomendaciones.";
           message.textContent = submission.message;
@@ -606,6 +677,7 @@ async function renderReviewForm() {
             loadReviews(detailRequest?.signal);
           }
           if ($("#user").value === userId) {
+            loadSentReviews();
             loadRecommendations();
             setTimeout(() => {
               if ($("#user").value === userId) loadRecommendations();

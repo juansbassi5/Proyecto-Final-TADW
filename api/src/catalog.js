@@ -1,3 +1,4 @@
+import { userId } from "./interactions.js";
 import { Router } from "express";
 import { ObjectId } from "mongodb";
 
@@ -92,6 +93,39 @@ export function catalogRouter(db) {
       }
     }
     next();
+  });
+
+  router.get("/users/:userId/sent-reviews", async (req, res) => {
+    if (!userId(req.params.userId)) badRequest("Usuario inválido.");
+    if (Object.keys(req.query).some(key => !["page", "limit"].includes(key))) badRequest("Parámetros inválidos.");
+    res.set("Cache-Control", "no-store");
+    const { page, limit, skip } = pagination(req.query);
+    const events = db.collection("interaction_events");
+    const filter = { "event.userId": req.params.userId, status: { $in: ["applied", "complete"] } };
+    const order = { "event.acceptedAt": 1, _id: 1 };
+    const [history] = await events.aggregate([
+      { $match: filter },
+      { $set: { version: { rating: "$event.rating", comment: "$event.comment" } } },
+      { $setWindowFields: {
+        partitionBy: "$event.movieId", sortBy: order,
+        output: { previous: { $shift: { output: "$version", by: -1, default: null } } },
+      } },
+      { $match: { $expr: { $ne: ["$version", "$previous"] } } },
+      { $facet: {
+        rows: [{ $sort: { "event.acceptedAt": -1, _id: -1 } }, { $skip: skip }, { $limit: limit }],
+        counts: [{ $count: "total" }],
+      } },
+    ]).toArray();
+    const rows = history.rows;
+    const total = history.counts[0]?.total || 0;
+    const ids = rows.map(({ event }) => new ObjectId(event.movieId));
+    const found = await movies.find({ _id: { $in: ids } }, { projection: { title: 1 } }).toArray();
+    const titles = new Map(found.map(movie => [movie._id.toHexString(), movie.title]));
+    const items = rows.map(({ _id, event }) => ({
+      id: _id, movieId: event.movieId, title: titles.get(event.movieId) || null,
+      rating: event.rating, comment: event.comment, date: event.acceptedAt,
+    }));
+    res.json(paged(items, total, page, limit));
   });
 
   router.get("/genres", async (_req, res) => {

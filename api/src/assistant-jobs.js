@@ -7,7 +7,7 @@ import {
   generate,
   translate,
 } from "./assistant-model.js";
-import { chatCandidates, answerChat } from "./assistant-catalog.js";
+import { chatCandidates, answerChat, catalogAnswer } from "./assistant-catalog.js";
 
 export function validateTranslation(body) {
   if (
@@ -54,7 +54,7 @@ export function validateChat(body) {
       typeof turn.text !== "string" ||
       turn.text.length > 2000 ||
       !Array.isArray(turn.movieIds || []) ||
-      (turn.movieIds || []).length > 3 ||
+      (turn.movieIds || []).length > 10 ||
       (turn.movieIds || []).some(
         (id) => typeof id !== "string" || !/^[a-f0-9]{24}$/i.test(id),
       )
@@ -80,8 +80,8 @@ export class AssistantJobs {
     this.nextTitleBatch = 0;
   }
 
-  async enqueue(kind, payload) {
-    if (!this.state.ready)
+  async enqueue(kind, payload, result) {
+    if (!this.state.ready && !result)
       throw Object.assign(
         new Error(
           this.state.phase === "cleaning"
@@ -98,7 +98,7 @@ export class AssistantJobs {
     const existing = await this.jobs.findOne({ _id: id });
     if (existing && ["queued", "running", "complete"].includes(existing.status))
       return existing;
-    if (
+    if (!result &&
       (await this.jobs.countDocuments({
         status: { $in: ["queued", "running"] },
       })) >= 40
@@ -113,7 +113,8 @@ export class AssistantJobs {
     const value = {
       kind,
       payload,
-      status: "queued",
+      status: result ? "complete" : "queued",
+      ...(result ? { result } : {}),
       priority: kind === "chat" ? 10 : 0,
       model: AI_MODEL,
       digest: this.digest,
@@ -125,7 +126,7 @@ export class AssistantJobs {
     if (existing?.status === "failed") {
       await this.jobs.updateOne(
         { _id: id, status: "failed" },
-        { $set: value, $unset: { error: "", result: "", progress: "" } },
+        { $set: value, $unset: { error: "", ...(result ? {} : { result: "" }), progress: "" } },
       );
     } else {
       await this.jobs.updateOne(
@@ -238,9 +239,45 @@ export class AssistantJobs {
     }
   }
 
+  async refreshChatIndex() {
+    const [titles, aliases] = await Promise.all([
+      this.db.collection("movies").find({}, { projection: { title: 1, directors: 1 } }).toArray(),
+      this.db.collection("spanish_movie_titles").find({}).toArray(),
+    ]);
+    const labels = new Map(aliases.map(row => [row._id, row.label]));
+    const localized = titles.filter(m => labels.has(m.title) && labels.get(m.title) !== m.title)
+      .map(m => ({ _id: m._id, title: labels.get(m.title) }));
+    this.chatIndex = titles.concat(localized);
+    this.chatDirectors = [...new Set(titles.flatMap(m => m.directors || []))]
+      .filter(name => typeof name === "string" && name.trim())
+      .map(name => ({ name, key: name.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim() }));
+    this.chatIndexExpires = Date.now() + 60000;
+  }
+
+  async chatContext(question, history) {
+    if (!this.chatIndex || Date.now() >= this.chatIndexExpires) {
+      this.loadingIndex ??= this.refreshChatIndex().finally(() => { this.loadingIndex = null; });
+      await this.loadingIndex;
+    }
+    return chatCandidates(
+      this.db,
+      question, history,
+      this.chatIndex, this.chatDirectors,
+    );
+  }
+
   async chat(body) {
     const { question, history } = validateChat(body);
-    return this.enqueue("chat", { question, history, bilingual: true });
+    const payload = { question, history, chatVersion: 4 };
+    if (!this.state.ready) {
+      const completed = await this.db.collection("system_state").countDocuments({
+        _id: { $in: ["deterministic_cleanup", "semantic_cleanup"] }, status: "complete",
+      });
+      if (completed !== 2) throw Object.assign(new Error("El catálogo todavía se está preparando."), { status: 503 });
+    }
+    const context = await this.chatContext(question, history);
+    const result = catalogAnswer(question, context);
+    return this.enqueue("chat", payload, result);
   }
 
   async process(job) {
@@ -259,26 +296,22 @@ export class AssistantJobs {
       );
       return { text, language: "es", generated: true };
     }
-    const titles = await this.db
-      .collection("movies")
-      .find({}, { projection: { title: 1 } })
-      .toArray();
-    const aliases = await this.db.collection("spanish_movie_titles").find({}).toArray();
-    const labels = new Map(aliases.map(row => [row._id, row.label]));
-    const localized = titles.filter(movie => labels.has(movie.title) && labels.get(movie.title) !== movie.title)
-      .map(movie => ({ _id: movie._id, title: labels.get(movie.title) }));
-    const context = await chatCandidates(
-      this.db,
-      job.payload.question,
-      job.payload.history,
-      titles.concat(localized),
-    );
-    return answerChat(
-      job.payload.question,
-      job.payload.history,
-      context,
-      this.infer,
-    );
+    const context = await this.chatContext(job.payload.question, job.payload.history);
+    const target = Math.min(context.requestedCount || 1, context.candidates.length);
+    try {
+      const result = await answerChat(job.payload.question, job.payload.history, context, this.infer);
+      if (!result.generated || (context.requestedCount ? result.movies.length === target :
+          result.movies.length || !context.candidates.length || context.source === "popular")) return result;
+    } catch (error) {
+      console.warn("[assistant] Respuesta de catálogo:", error.message);
+    }
+    const movies = context.candidates.slice(0, target);
+    const facts = movies.map(movie => [movie.title, movie.year, movie.directors?.join(", ")].filter(Boolean).join(" · ")).join("\n");
+    return {
+      answer: "No pude elaborar esa respuesta. Estos son los datos de la ficha:\n" + facts,
+      answerEnglish: "I couldn’t generate that answer. Here are the catalog details:\n" + facts,
+      movies, generated: false, filters: context.filters, source: context.source,
+    };
   }
 
   async run() {
@@ -350,7 +383,9 @@ export class AssistantJobs {
             {
               $set: {
                 status: "failed",
-                error: error.name === "TimeoutError"
+                error: job.kind === "chat"
+                  ? "No se pudo consultar el catálogo. Volvé a intentarlo."
+                  : error.name === "TimeoutError"
                   ? "Gemini tardó demasiado en responder. Podés reintentar la consulta."
                   : "La IA no pudo completar la consulta. Se conserva el contenido original; podés reintentar.",
                 updatedAt: new Date(),

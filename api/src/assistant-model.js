@@ -2,8 +2,8 @@ import { defaultModel, endpoint, generateJson, modelVersion } from "../../shared
 export const AI_VERSION = 5;
 export const AI_MODEL = process.env.GEMINI_MODEL || defaultModel;
 export const prepareAssistantModel = () => modelVersion(endpoint, AI_MODEL);
-export const generate = (system, data, schema, tokens = 500) =>
-  generateJson(endpoint, AI_MODEL, system, data, schema, tokens);
+export const generate = (system, data, schema, tokens = 500, options) =>
+  generateJson(endpoint, AI_MODEL, system, data, schema, tokens, options);
 
 export function splitText(text, maxLength = 1100) {
   const parts = [];

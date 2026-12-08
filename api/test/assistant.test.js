@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import { splitText, translate } from "../src/assistant-model.js";
 import {
   parseChatQuery,
+  chatCandidates,
   mentionedMovies,
   answerChat,
 } from "../src/assistant-catalog.js";
@@ -14,6 +15,35 @@ import {
   validateTranslation,
   validateChat,
 } from "../src/assistant-jobs.js";
+
+test("reconoce pedidos de tres películas de carreras y consulta las sinopsis", async () => {
+  let filter;
+  const cursor = { sort() { return this; }, limit() { return this; }, async toArray() { return []; } };
+  const db = { collection: () => ({ find(query) { filter = query; return cursor; } }) };
+  for (const question of ["Recomendame 3 peliculas de carreras", "Tres pelis de carreras", "Three racing movies"]) {
+    const context = await chatCandidates(db, question, [], []);
+    assert.equal(context.requestedCount, 3);
+    assert.equal(context.source, "filters");
+    assert(filter.plot.test("Two drivers enter a car race."));
+  }
+});
+
+test("los filtros de catálogo prevalecen sobre un título homónimo y combinan las condiciones", async () => {
+  let applied;
+  const cursor = { sort() { return this; }, limit() { return this; }, async toArray() { return []; } };
+  const db = { collection: () => ({ find(query) { applied = query; return cursor; } }) };
+  const titles = [{ title: "TERROR", _id: new ObjectId() }];
+  const request = "Dos películas de terror de los noventa de menos de 90 minutos dirigidas por Ana Pérez";
+  const context = await chatCandidates(db, request, [], titles, [{ name: "Ana Pérez", key: "ana perez" }]);
+  assert.equal(context.requestedCount, 2);
+  assert.equal(context.source, "filters");
+  assert.deepEqual(applied, {
+    genres: { $all: ["Horror"] }, year: { $gte: 1990, $lte: 1999 },
+    runtime: { $type: "number", $lt: 90 }, directors: { $all: ["Ana Pérez"] },
+  });
+  await chatCandidates(db, '¿Quién dirigió "TERROR"?', [], titles);
+  assert.deepEqual(applied, { _id: { $in: [titles[0]._id] } });
+});
 
 test("traducción valida recursos y divide textos sin perder palabras", async () => {
   const text = "One sentence. Another sentence with Inception. "

@@ -4,9 +4,14 @@ import { genreNames } from "./genres.js";
 let current = "original";
 let observer;
 const saved = new WeakMap();
-const ignored = ".chat-english, .synopsis, .review, .chat-turn:not(.chat-assistant), .audit-record, .finding, option[value^='usr_']";
+const ignored = ".sent-comment, .chat-english, .synopsis, .review, .chat-turn:not(.chat-assistant), .audit-record, .finding, option[value^='usr_']";
 
 function translateText(value) {
+  if (value === "Reseñas enviadas") return "Submitted reviews";
+  if (value === "Todavía no enviaste reseñas con este perfil.") return "You haven’t submitted any reviews with this profile yet.";
+  if (value === "No se pudieron cargar tus reseñas.") return "Your reviews could not be loaded.";
+  if (value === "Película no disponible") return "Movie unavailable";
+  if (value === "Reintentar") return "Retry";
   if (value === "Ir a página") return "Go to page";
   if (value === "Ir") return "Go";
   let result = value.replace("Idioma del catálogo", "Catalog language").replace("Porque calificaste bien", "Because you rated highly")

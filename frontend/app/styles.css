@@ -1303,3 +1303,15 @@ html[lang="es"] .chat-english, html[lang="en"] .chat-spanish { display: none; }
 @media (max-width: 600px) {
   .catalog-pagination .page-jump { flex-basis: 100%; }
 }
+
+#resenas-enviadas { scroll-margin-top: 12rem; margin-bottom: 4rem; }
+#resenas-enviadas [hidden] { display: none; }
+#sent-status, .sent-meta { color: var(--muted); }
+.sent-review { padding: 1rem 0; border-top: 1px solid var(--action-border); }
+.sent-review .text-button { font-size: 1.05rem; text-align: left; }
+.sent-meta { display: flex; flex-wrap: wrap; gap: 1rem; margin-top: .5rem; font-size: .85rem; }
+.sent-comment { white-space: pre-wrap; overflow-wrap: anywhere; }
+.catalog-header nav a { white-space: nowrap; }
+@media (min-width: 981px) and (max-width: 1150px) {
+  .catalog-header { grid-template-columns: auto 1fr auto auto; grid-template-areas: "brand nav language profile" "search search search search"; }
+}
