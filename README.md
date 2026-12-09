@@ -68,6 +68,8 @@ Se eligió **filtrado por contenido** porque una película con pocas reseñas pu
 - con 5 clientes concurrentes desde un contenedor, a través de `host.docker.internal`, el p95 fue 25,09 ms ([medición](docs/recommender-validation.json)); una medición anterior desde el host dio 9,10 ms;
 - con un cliente secuencial desde el host, el p95 fue de 14 a 21 ms según el endpoint.
 
+Al reiniciar con los volúmenes persistidos, se reutilizan los datos saneados y el modelo. El catálogo se puede explorar mientras el recomendador carga los resultados guardados. Las recomendaciones y las nuevas valoraciones se habilitan cuando `/api/status` devuelve `ready: true`.
+
 ## 6. IA en la interfaz
 
 El servicio `assistant` usa Gemini Flash-Lite mediante HTTPS. Procesa las solicitudes en segundo plano y guarda los resultados en MongoDB. La latencia de trabajos nuevos depende de la red y de la cuota. Solo los dos servicios de inferencia reciben la clave.
