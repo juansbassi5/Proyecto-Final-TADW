@@ -1,6 +1,6 @@
 {
-  "measuredAt": "2026-12-06T23:02:38.840604+00:00",
-  "base": "http://localhost:8080",
+  "measuredAt": "2026-12-09T00:06:06.470148+00:00",
+  "base": "http://host.docker.internal:8080",
   "scope": "Local HTTP via nginx and Node gateway; excludes poster downloads and cold initialization",
   "requests": 200,
   "concurrency": 5,
@@ -8,17 +8,17 @@
     "ready": true,
     "phase": "ready",
     "version": "content-count-v1",
-    "reusedModel": true,
-    "builtAt": "2026-12-06T22:20:55.287143+00:00",
-    "movies": 19168,
+    "reusedModel": false,
+    "builtAt": "2026-12-09T00:04:55.150460+00:00",
+    "movies": 19145,
     "users": 2000,
-    "startupSeconds": 2.853
+    "startupSeconds": 54.309
   },
   "latencyMs": {
-    "median": 4.81,
-    "p95": 9.1,
-    "p99": 10.54,
-    "max": 11.74
+    "median": 12.08,
+    "p95": 25.09,
+    "p99": 36.14,
+    "max": 40.01
   },
   "checks": [
     "valid user bounds",

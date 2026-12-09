@@ -44,12 +44,12 @@ Next.js genera las páginas del catálogo y de auditoría durante la construcci�
 
 1. **Reglas determinísticas.** `quality-agent` normaliza títulos, años, duraciones, géneros, ratings IMDb y fechas. Al deduplicar películas reasigna las reseñas al registro conservado. También depura spam, reseñas huérfanas y votos duplicados por usuario y película. Las identidades ambiguas quedan en revisión.
    - **Valores no verificables.** Las reglas no adivinan valores. Un año o una duración negativos, un rating IMDb no numérico o fuera de 0–10 (por ejemplo `60`) y una fecha `dd/mm` ambigua se guardan como desconocidos. El valor original queda en `quality_audit`. En el dataset de la cátedra esto afecta a 90 años, 78 duraciones, 268 ratings IMDb (193 mayores que 10, 57 negativos y 18 textos) y 70 fechas de reseña ambiguas.
-   - **Deduplicación conservadora.** Se fusionan solo las películas con el mismo IMDb, título, año, tipo y dirección, y sin conflicto de duración. Así se fusionaron 674 registros. Quedan 23 grupos con el mismo IMDb en revisión, visibles en `/audit`:
+   - **Deduplicación conservadora.** Primero se fusionan las películas con el mismo IMDb, título, año, tipo y dirección, y sin conflicto de duración: 674 registros. Una pasada de respaldo revisa después las copias con el mismo IMDb que esa regla no agrupa. Exige el mismo tipo, el mismo título sin artículo inicial, duraciones compatibles y los mismos años conocidos. Tolera una copia sin año y la falta de dirección solo en series. Conserva la copia con año y fusionó 23 registros más:
      - 12 con una copia sin año: en 3 el año original era negativo y en 9 ya faltaba en el dataset;
      - 10 series sin dirección registrada;
-     - 1 con una variante de título.
+     - 1 con una variante de título con artículo inicial («The Cross of Iron» y «Cross of Iron»).
 
-     Se conservan para no fusionar películas distintas con datos incompletos.
+     En total se fusionaron 697 registros y no quedan grupos con el mismo IMDb en revisión. Si dos obras distintas comparten IMDb, no se fusionan y quedan visibles en `/audit`.
 2. **Inferencia semántica.** Si una reseña válida tiene texto pero carece de nota, `rating-agent` pide a Gemini un entero de 1 a 5 y una justificación. Valida la respuesta, identifica la nota como estimada y reutiliza la inferencia para textos idénticos. El modelo predeterminado es `gemini-flash-lite-latest` y puede configurarse con `GEMINI_MODEL`. En una prueba de arranque en frío con Gemini real se completaron 2.129 calificaciones auditadas, sin pendientes, y el recomendador alcanzó `ready: true`. La prueba incluyó un cambio de modelo y la reanudación desde lotes guardados.
 3. **Persistencia.** Cada corrección guarda su regla, motivo y valores anteriores y nuevos en `quality_audit`. Los agentes registran su finalización en `system_state`. El recomendador consulta esas marcas incluso si arranca después de que terminaron los agentes.
 
@@ -64,8 +64,8 @@ Se eligió **filtrado por contenido** porque una película con pocas reseñas pu
 - **Similares.** Python y scikit-learn representan los metadatos y la sinopsis con `CountVectorizer`. Los nombres conservan su rol para distinguir actuación de dirección. Con ambos grupos disponibles, la similitud coseno pondera 75 % los metadatos y 25 % el texto. Se calculan similitudes en bloques de 128 películas y se guardan los 50 vecinos positivos más cercanos por título.
 - **Calidad.** Dentro de esos vecinos se ordena por `similitud × (0,8 + 0,2 × Q)`. La calidad `Q` es el rating IMDb ponderado y normalizado a 0–1. Combina la media de la película y la del catálogo según la cantidad de votos, de modo que una sola nota alta tiene poca influencia.
 - **Para cada perfil.** Las notas 4–5 favorecen a los vecinos de las películas que gustaron, 1–2 los penalizan y 3 es neutral. La distancia a 3 determina el peso y una nota inferida pesa la mitad. Se excluyen películas ya reseñadas, se ajusta por calidad y se diversifican género y dirección. Cuando falta historial útil, se ofrecen títulos por calidad ponderada.
-- **Latencia y reinicio.** Los vecinos se guardan en el volumen del modelo y los perfiles en MongoDB. Las consultas HTTP leen resultados en memoria. Para 19.168 películas y 2.000 perfiles, la construcción inicial medida tardó 33,95 s. La reutilización tardó entre 2,85 s y 9,3 s según la carga del equipo. La latencia se midió con 200 consultas locales por nginx:
-- con 5 clientes concurrentes, el p95 fue 9,10 ms ([medición](docs/recommender-validation.json));
+- **Latencia y reinicio.** Los vecinos se guardan en el volumen del modelo y los perfiles en MongoDB. Las consultas HTTP leen resultados en memoria. Para 19.145 películas y 2.000 perfiles, la construcción del modelo tardó 54,3 s en la última medición; una medición anterior, con 19.168 películas y el equipo menos cargado, dio 33,95 s. La reutilización tardó entre 2,85 s y 9,3 s según la carga del equipo. La latencia se midió con 200 consultas locales por nginx:
+- con 5 clientes concurrentes desde un contenedor, a través de `host.docker.internal`, el p95 fue 25,09 ms ([medición](docs/recommender-validation.json)); una medición anterior desde el host dio 9,10 ms;
 - con un cliente secuencial desde el host, el p95 fue de 14 a 21 ms según el endpoint.
 
 ## 6. IA en la interfaz

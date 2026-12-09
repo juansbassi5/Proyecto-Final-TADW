@@ -1,4 +1,5 @@
-export const VERSION = 1;
+// v2: pasada de respaldo por IMDb para copias incompletas que v1 dejó en revisión.
+export const VERSION = 2;
 const SPAM = new Set(["", "...", "???", "1234", "none", "asdf", "n/a", "test"]);
 export const cleanText = (value) =>
   String(value ?? "")
@@ -275,6 +276,68 @@ export function identity(movie) {
     movie.type,
     directors,
   ]);
+}
+
+// Título comparable: sin espacios sobrantes, en minúsculas y sin artículo inicial en inglés.
+export const titleKey = (title) =>
+  cleanText(title)
+    .toLowerCase()
+    .replace(/^(the|a|an)\s+/, "");
+
+const directorKey = (movie) =>
+  Array.isArray(movie.directors)
+    ? movie.directors
+        .map((x) => cleanText(x).toLowerCase())
+        .filter(Boolean)
+        .sort()
+    : [];
+
+const known = (value) => value !== null && value !== undefined;
+
+// Compara dos sobrevivientes con el mismo IMDb que identity() no agrupó.
+// Devuelve las tolerancias aplicadas o null si podrían ser obras distintas.
+export function fallbackCompatible(a, b) {
+  const tolerances = [];
+  if (
+    !Number.isInteger(a.imdb?.id) ||
+    a.imdb.id <= 0 ||
+    a.imdb.id !== b.imdb?.id ||
+    a.type !== b.type
+  )
+    return null;
+  const title = titleKey(a.title);
+  if (!title || title !== titleKey(b.title)) return null;
+  if (cleanText(a.title).toLowerCase() !== cleanText(b.title).toLowerCase())
+    tolerances.push("leading_article");
+  // Misma regla que la deduplicación principal: duraciones conocidas distintas no se fusionan.
+  if (known(a.runtime) && known(b.runtime) && a.runtime !== b.runtime)
+    return null;
+  const yearA = Number.isInteger(a.year);
+  const yearB = Number.isInteger(b.year);
+  if (!yearA && !yearB) return null;
+  if (yearA && yearB && a.year !== b.year) return null;
+  if (yearA !== yearB) tolerances.push("missing_year");
+  if (known(a.year_end) && known(b.year_end) && a.year_end !== b.year_end)
+    return null;
+  const directorsA = directorKey(a);
+  const directorsB = directorKey(b);
+  if (directorsA.length && directorsB.length) {
+    if (JSON.stringify(directorsA) !== JSON.stringify(directorsB)) return null;
+  } else if (a.type === "series") tolerances.push("series_without_directors");
+  else return null;
+  return tolerances;
+}
+
+// Un grupo se fusiona solo si todas sus copias son compatibles entre sí.
+export function fallbackGroupCompatible(movies) {
+  const tolerances = new Set();
+  for (let i = 0; i < movies.length; i++)
+    for (let j = i + 1; j < movies.length; j++) {
+      const pair = fallbackCompatible(movies[i], movies[j]);
+      if (!pair) return null;
+      pair.forEach((x) => tolerances.add(x));
+    }
+  return [...tolerances];
 }
 
 export function chooseReview(reviews) {

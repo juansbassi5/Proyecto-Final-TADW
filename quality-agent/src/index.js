@@ -5,6 +5,7 @@ import {
   movieChanges,
   reviewChanges,
   identity,
+  fallbackGroupCompatible,
   chooseReview,
   usefulComment,
   validRating,
@@ -78,25 +79,94 @@ function planCleanup(movies, reviews) {
     }
   }
   const redirects = new Map();
+  const richness = (m) =>
+    ["poster", "plot", "fullplot", "runtime", "released"].filter(
+      (field) => m[field] != null && m[field] !== "",
+    ).length;
+  const byId = (a, b) => a._id.toString().localeCompare(b._id.toString());
   for (const group of groups.values()) {
     if (group.length < 2) continue;
     const runtimes = new Set(
       group.map((m) => m.runtime).filter((x) => x !== null),
     );
     if (runtimes.size > 1) continue; // Posibles versiones o montajes distintos.
-    const richness = (m) =>
-      ["poster", "plot", "fullplot", "runtime", "released"].filter(
-        (field) => m[field] != null && m[field] !== "",
-      ).length;
-    group.sort(
-      (a, b) =>
-        richness(b) - richness(a) ||
-        a._id.toString().localeCompare(b._id.toString()),
-    );
+    group.sort((a, b) => richness(b) - richness(a) || byId(a, b));
     const canonical = group[0];
     for (const movie of group.slice(1))
       redirects.set(movie._id.toString(), canonical._id);
   }
+
+  // Pasada de respaldo: copias con el mismo IMDb que identity() no agrupa porque
+  // les falta el año, son series sin dirección o difieren en el artículo inicial.
+  const fallback = new Map();
+  const fallbackMerges = [];
+  const toleranceText = {
+    missing_year: "una copia sin año",
+    series_without_directors: "serie sin dirección registrada",
+    leading_article: "título con y sin artículo inicial",
+  };
+  for (const [imdbId, group] of byImdb) {
+    const survivors = group.filter((m) => !redirects.has(m._id.toString()));
+    if (survivors.length < 2) continue;
+    const tolerances = fallbackGroupCompatible(survivors);
+    if (!tolerances) continue;
+    // Primero la copia con año; después completitud e ID estable, como en la pasada principal.
+    survivors.sort(
+      (a, b) =>
+        Number(Number.isInteger(b.year)) - Number(Number.isInteger(a.year)) ||
+        richness(b) - richness(a) ||
+        byId(a, b),
+    );
+    const [canonical, ...rest] = survivors;
+    const fill = (field, value, reason) =>
+      plan("movies", canonical, {
+        field,
+        before: canonical[field] ?? null,
+        beforeExists: canonical[field] !== undefined,
+        after: value,
+        rule: "movie_duplicate_year",
+        reason,
+      });
+    // El canónico siempre tiene año; solo puede faltarle el fin de un rango que otra copia conoce.
+    const donor =
+      canonical.year_end == null && rest.find((m) => m.year_end != null);
+    if (donor) {
+      fill(
+        "year_end",
+        donor.year_end,
+        `Completar el fin del rango con la copia ${donor._id} antes de retirarla.`,
+      );
+      // La precisión acompaña al rango completado; no se pisa la del registro conservado.
+      if (donor.year_precision != null && canonical.year_precision == null)
+        fill(
+          "year_precision",
+          donor.year_precision,
+          `Conservar la precisión del rango tomado de la copia ${donor._id}.`,
+        );
+    }
+    const allowed = tolerances.map((t) => toleranceText[t]).join("; ");
+    const reason =
+      "Mismo IMDb, tipo y título (sin artículo inicial); años conocidos iguales, sin conflicto de duración ni de dirección" +
+      (allowed ? `. Diferencia tolerada: ${allowed}` : "") +
+      `. Se conserva ${canonical._id}: tiene año, mayor completitud o ID estable.`;
+    for (const movie of rest) {
+      redirects.set(movie._id.toString(), canonical._id);
+      fallback.set(movie._id.toString(), reason);
+    }
+    fallbackMerges.push({
+      imdbId,
+      kept: canonical._id,
+      removed: rest.map((m) => m._id),
+      tolerances,
+    });
+  }
+  // Resolver cadenas (A→B y B→C pasa a A→C) para no dejar referencias a películas retiradas.
+  for (const [id, target] of redirects) {
+    let next = target;
+    while (redirects.has(next.toString())) next = redirects.get(next.toString());
+    redirects.set(id, next);
+  }
+
   const movieIds = new Set(movies.map((m) => m._id.toString()));
   const retainedReviews = [];
   for (const review of reviews) {
@@ -109,6 +179,53 @@ function planCleanup(movies, reviews) {
       );
       continue;
     }
+    retainedReviews.push(review);
+  }
+
+  // El índice único {movie_id,user_id} puede existir (aplicación en caliente): si una
+  // reasignación produciría un par repetido, el voto perdedor se borra antes de reasignar.
+  const deletedReviews = new Set();
+  const voteRemoval = (review, winner) => {
+    deletedReviews.add(review._id.toString());
+    remove(
+      "reviews",
+      review,
+      "review_duplicate_vote",
+      `Colisión usuario/película; se conserva ${winner._id}: fecha fiable más reciente, voto válido, texto útil e ID estable.`,
+      winner._id,
+    );
+  };
+  const target = (review) =>
+    redirects.get(review.movie_id.toString()) ?? review.movie_id;
+  const redirectedPairs = new Map();
+  for (const review of retainedReviews) {
+    const key = `${review.user_id}:${target(review)}`;
+    if (!redirectedPairs.has(key)) redirectedPairs.set(key, []);
+    redirectedPairs.get(key).push(review);
+  }
+  for (const group of redirectedPairs.values()) {
+    if (
+      group.length < 2 ||
+      !group.some((r) => redirects.has(r.movie_id.toString()))
+    )
+      continue;
+    // Elegir sobre la versión normalizada, como si la colisión se resolviera al final.
+    const views = group.map((review) => ({
+      ...review,
+      ...Object.fromEntries(reviewChanges(review).map((c) => [c.field, c.after])),
+    }));
+    const winner = group[views.indexOf(chooseReview(views))];
+    for (const review of group) {
+      if (review === winner) continue;
+      // Se registra la normalización igual que para cualquier reseña antes de archivarla.
+      for (const change of reviewChanges(review)) plan("reviews", review, change);
+      voteRemoval(review, winner);
+    }
+  }
+  const survivingReviews = retainedReviews.filter(
+    (r) => !deletedReviews.has(r._id.toString()),
+  );
+  for (const review of survivingReviews) {
     const canonicalId = redirects.get(review.movie_id.toString());
     if (canonicalId)
       plan("reviews", review, {
@@ -119,7 +236,6 @@ function planCleanup(movies, reviews) {
         rule: "review_movie_redirect",
         reason: "Reasignar reseña antes de eliminar película redundante.",
       });
-    retainedReviews.push(review);
   }
   // Las referencias se reasignan antes de borrar las películas redundantes.
   for (const movie of movies) {
@@ -128,8 +244,11 @@ function planCleanup(movies, reviews) {
       remove(
         "movies",
         movie,
-        "movie_duplicate",
-        "Mismo IMDb, título, año/rango, tipo y directores; sin conflicto de duración. Conservación por completitud e ID estable.",
+        fallback.has(movie._id.toString())
+          ? "movie_duplicate_incomplete"
+          : "movie_duplicate",
+        fallback.get(movie._id.toString()) ||
+          "Mismo IMDb, título, año/rango, tipo y directores; sin conflicto de duración. Conservación por completitud e ID estable.",
         canonicalId,
       );
   }
@@ -146,29 +265,19 @@ function planCleanup(movies, reviews) {
           "Coincidencia IMDb con diferencias de identidad o duración: no se elimina automáticamente.",
       });
   }
-  for (const review of retainedReviews)
+  for (const review of survivingReviews)
     for (const change of reviewChanges(review)) plan("reviews", review, change);
+  // Colisiones restantes: mismo usuario y misma película desde el origen (sin reasignación).
   const voteGroups = new Map();
-  for (const review of retainedReviews) {
+  for (const review of survivingReviews) {
     const key = `${review.user_id}:${review.movie_id}`;
     if (!voteGroups.has(key)) voteGroups.set(key, []);
     voteGroups.get(key).push(review);
   }
-  const deletedReviews = new Set();
   for (const group of voteGroups.values()) {
     if (group.length < 2) continue;
     const winner = chooseReview(group);
-    for (const review of group) {
-      if (review === winner) continue;
-      deletedReviews.add(review._id.toString());
-      remove(
-        "reviews",
-        review,
-        "review_duplicate_vote",
-        `Colisión usuario/película; se conserva ${winner._id}: fecha fiable más reciente, voto válido, texto útil e ID estable.`,
-        winner._id,
-      );
-    }
+    for (const review of group) if (review !== winner) voteRemoval(review, winner);
   }
   const remaining = retainedReviews.filter(
     (r) => !deletedReviews.has(r._id.toString()),
@@ -176,6 +285,7 @@ function planCleanup(movies, reviews) {
   return {
     operations,
     findings,
+    fallbackMerges,
     expected: {
       movies: movies.length - redirects.size,
       reviews: remaining.length,
@@ -211,6 +321,13 @@ async function applyEntries(db, entries) {
       entry.operation === "delete" &&
       entry.canonicalId
     ) {
+      // Redirecciones previas que apuntaban a la película retirada pasan al nuevo canónico.
+      await db
+        .collection("movie_redirects")
+        .updateMany(
+          { canonicalId: entry.documentId },
+          { $set: { canonicalId: entry.canonicalId, repointedVersion: VERSION } },
+        );
       await db.collection("movie_redirects").updateOne(
         { _id: entry.documentId },
         {
@@ -392,6 +509,7 @@ async function main() {
         byRule: counts,
         expected: plan.expected,
         identityConflicts: plan.findings.length,
+        fallbackMerges: plan.fallbackMerges,
       },
       null,
       2,
@@ -441,6 +559,33 @@ async function main() {
         },
       })),
     );
+  // Hallazgos anteriores: resueltos si su IMDb ya no está en conflicto; si sigue en conflicto,
+  // los reemplaza el hallazgo de esta versión y no se cuentan dos veces en /audit.
+  const currentFindings = plan.findings.map((finding) => finding._id);
+  const conflicted = plan.findings.map((finding) => finding.imdbId);
+  const findingsCollection = db.collection("quality_findings");
+  await findingsCollection.updateMany(
+    {
+      status: "needs_review",
+      _id: { $nin: currentFindings },
+      imdbId: { $nin: conflicted },
+    },
+    {
+      $set: {
+        status: "resolved",
+        resolvedAt: new Date(),
+        resolvedByVersion: VERSION,
+      },
+    },
+  );
+  await findingsCollection.updateMany(
+    {
+      status: "needs_review",
+      _id: { $nin: currentFindings },
+      imdbId: { $in: conflicted },
+    },
+    { $set: { status: "superseded", supersededByVersion: VERSION } },
+  );
   const validation = await validate(db, plan.expected);
   // El índice previo no es único; se reemplaza solo después de resolver todas las colisiones.
   const indexes = await db.collection("reviews").indexes();

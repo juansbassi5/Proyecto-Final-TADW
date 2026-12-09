@@ -8,6 +8,9 @@ import {
   reviewChanges,
   chooseReview,
   identity,
+  titleKey,
+  fallbackCompatible,
+  fallbackGroupCompatible,
 } from "../src/rules.js";
 
 test("años aproximados y rangos conservan su significado", () => {
@@ -104,4 +107,78 @@ test("identidad exige evidencia adicional al título", () => {
   };
   assert.notEqual(identity(m), identity({ ...m, year: 2001 }));
   assert.equal(identity({ ...m, directors: [] }), null);
+});
+
+const copy = {
+  title: "Film",
+  year: 2000,
+  runtime: 90,
+  type: "movie",
+  directors: ["Director"],
+  imdb: { id: 100 },
+};
+
+test("respaldo por IMDb: serie sin dirección se fusiona, película sin dirección no", () => {
+  const series = { ...copy, type: "series", directors: [] };
+  assert.deepEqual(fallbackCompatible(series, { ...series }), [
+    "series_without_directors",
+  ]);
+  assert.deepEqual(
+    fallbackCompatible(series, { ...series, directors: ["Showrunner"] }),
+    ["series_without_directors"],
+  );
+  assert.equal(fallbackCompatible({ ...copy, directors: [] }, copy), null);
+});
+
+test("respaldo por IMDb: se tolera una copia sin año, no dos ni años distintos", () => {
+  assert.deepEqual(fallbackCompatible(copy, { ...copy, year: null }), [
+    "missing_year",
+  ]);
+  assert.equal(
+    fallbackCompatible({ ...copy, year: null }, { ...copy, year: null }),
+    null,
+  );
+  assert.equal(fallbackCompatible(copy, { ...copy, year: 2001 }), null);
+  assert.equal(
+    fallbackCompatible(
+      { ...copy, year_end: 2004 },
+      { ...copy, year_end: 2006 },
+    ),
+    null,
+  );
+});
+
+test("respaldo por IMDb: el artículo inicial no distingue obras", () => {
+  assert.equal(titleKey("  The   Cross of Iron "), "cross of iron");
+  assert.equal(titleKey("A Man"), "man");
+  assert.equal(titleKey("Anatomy"), "anatomy");
+  assert.deepEqual(
+    fallbackCompatible(
+      { ...copy, title: "The Cross of Iron" },
+      { ...copy, title: "Cross of Iron" },
+    ),
+    ["leading_article"],
+  );
+});
+
+test("respaldo por IMDb: obras distintas con el mismo IMDb no se fusionan", () => {
+  assert.equal(
+    fallbackCompatible(copy, { ...copy, title: "Another Film", year: null }),
+    null,
+  );
+  assert.equal(fallbackCompatible(copy, { ...copy, runtime: 120 }), null);
+  assert.equal(fallbackCompatible(copy, { ...copy, type: "series" }), null);
+  assert.equal(
+    fallbackCompatible(copy, { ...copy, directors: ["Someone Else"] }),
+    null,
+  );
+  assert.equal(
+    fallbackCompatible(copy, { ...copy, imdb: { id: 0 } }),
+    null,
+  );
+  // Basta un par incompatible para conservar el grupo completo en revisión.
+  assert.equal(
+    fallbackGroupCompatible([copy, { ...copy, year: null }, { ...copy, year: 2001 }]),
+    null,
+  );
 });

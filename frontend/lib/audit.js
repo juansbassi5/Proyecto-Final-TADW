@@ -10,6 +10,8 @@ const $ = (selector) => document.querySelector(selector);
 const names = {
   movie_date: "Fechas de películas",
   movie_duplicate: "Películas deduplicadas",
+  movie_duplicate_incomplete: "Duplicados incompletos fusionados",
+  movie_duplicate_year: "Rangos completados al fusionar",
   movie_genres: "Géneros normalizados",
   movie_imdb_rating: "Ratings IMDb normalizados",
   movie_imdb_votes: "Votos IMDb normalizados",
